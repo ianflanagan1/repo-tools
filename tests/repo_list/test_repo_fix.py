@@ -1510,6 +1510,21 @@ def test_a_lock_file_whose_check_fails_is_reported_and_left_alone(projects, fake
     assert result.status == 1
 
 
+def test_a_lock_file_whose_check_fails_is_reported_with_the_tool_s_reason_not_devbox_s(
+    projects, fakes, repo_fix
+):
+    a = projects.pushed_repo("a")
+    locking(projects, a)
+    fakes.devbox(
+        """echo 'error: no network' >&2; """
+        """echo 'Error: error running script "uv" in Devbox: exit status 2' >&2; exit 1"""
+    )
+    result = repo_fix()
+    assert any(
+        line.endswith("📌 uv.lock check failed: error: no network") for line in result.listing
+    )
+
+
 def test_a_lock_file_without_a_devbox_to_run_its_tool_in_is_reported(projects, fakes, repo_fix):
     a = projects.pushed_repo("a")
     locking(projects, a)

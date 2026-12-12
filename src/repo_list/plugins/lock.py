@@ -226,9 +226,23 @@ def ready_to_commit(directory: Directory, doing: str, log: Log) -> bool:
 
 
 def in_devbox(repo: Path, *command: str) -> subprocess.CompletedProcess[str]:
-    """Runs command from the project's devbox, in the project."""
+    """Runs command from the project's devbox, in the project. What it wrote leaves out the line
+    devbox adds when the command fails, so the command's own last line says why."""
     devbox = [DEVBOX, "run", "--quiet", "--config", str(repo), "--"]
-    return subprocess.run([*devbox, *command], cwd=repo, capture_output=True, text=True)
+    result = subprocess.run([*devbox, *command], cwd=repo, capture_output=True, text=True)
+    stderr = _without_devbox_failure(result.stderr)
+    return subprocess.CompletedProcess(result.args, result.returncode, result.stdout, stderr)
+
+
+def _without_devbox_failure(said: str) -> str:
+    """What a command run from devbox wrote, without the line devbox adds when it fails, such as
+    'Error: error running script "go" in Devbox: exit status 1', which says nothing of why."""
+    lines = said.splitlines(keepends=True)
+    return "".join(line for line in lines if not _is_devbox_failure(line))
+
+
+def _is_devbox_failure(line: str) -> bool:
+    return line.startswith("Error: error running script ") and " in Devbox: exit status " in line
 
 
 def _run_tool(
