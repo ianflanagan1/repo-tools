@@ -274,7 +274,9 @@ def upgrade_command(ecosystem: Ecosystem, own_go_modules: Sequence[str]) -> list
     """The command that upgrades every package in the lock file as far as the manifest's
     constraints allow, and installs nothing: for Go, every module the module's packages and their
     tests need, in go.mod and go.sum. Go asks the repository of each of own_go_modules directly,
-    as the module proxy caches the latest version, so can lag a release."""
+    as the module proxy caches the latest version, so can lag a release. Go reads go.mod alone,
+    not a go.work above it, as the workspace replaces what go.mod requires with local modules,
+    and refuses the dry run's -modfile."""
     match ecosystem:
         case Ecosystem.COMPOSER:
             return ["composer", "update", "--no-interaction", "--no-install", "--no-scripts"]
@@ -284,7 +286,7 @@ def upgrade_command(ecosystem: Ecosystem, own_go_modules: Sequence[str]) -> list
             return ["uv", "lock", "--upgrade"]
         case Ecosystem.GO:
             direct = [f"GONOPROXY={','.join(own_go_modules)}"] if own_go_modules else []
-            return ["env", *direct, "go", "get", "-u", "-t", "./..."]
+            return ["env", "GOWORK=off", *direct, "go", "get", "-u", "-t", "./..."]
         case Ecosystem.NIX:
             return [*dependencies.NIX, "flake", "update"]
         case _:

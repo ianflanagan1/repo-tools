@@ -238,6 +238,7 @@ def test_each_ecosystem_upgrades_every_package_in_its_lock_file_and_installs_not
     assert ecosystems.upgrade_command(Ecosystem.PYTHON, []) == ["uv", "lock", "--upgrade"]
     assert ecosystems.upgrade_command(Ecosystem.GO, []) == [
         "env",
+        "GOWORK=off",
         "go",
         "get",
         "-u",
@@ -259,7 +260,11 @@ def test_nix_runs_as_the_machine_s_own_and_every_other_tool_from_the_project_s_d
 
 def test_a_go_upgrade_asks_the_repositories_of_your_modules_directly_not_the_proxy():
     command = ecosystems.upgrade_command(Ecosystem.GO, ["github.com/me/a", "github.com/me/b"])
-    assert command[:2] == ["env", "GONOPROXY=github.com/me/a,github.com/me/b"]
+    assert command[:3] == ["env", "GOWORK=off", "GONOPROXY=github.com/me/a,github.com/me/b"]
+
+
+def test_a_go_upgrade_reads_only_go_mod_ignoring_any_go_work_above_it():
+    assert "GOWORK=off" in ecosystems.upgrade_command(Ecosystem.GO, [])
 
 
 def test_nix_dry_runs_the_upgrade_by_writing_the_lock_file_it_would_to_scratch():
@@ -309,6 +314,7 @@ def test_go_dry_runs_the_upgrade_on_copies_of_go_mod_and_go_sum():
     command = ecosystems.dry_run_command(Ecosystem.GO, ["github.com/me/a"], Path("/scratch"))
     assert command == [
         "env",
+        "GOWORK=off",
         "GONOPROXY=github.com/me/a",
         "go",
         "get",

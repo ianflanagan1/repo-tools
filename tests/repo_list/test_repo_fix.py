@@ -1670,7 +1670,8 @@ def test_a_go_upgrade_commits_go_mod_and_a_new_go_sum_and_asks_for_your_modules_
     result = repo_fix()
     assert result.progress[:4] == [
         "app",
-        "  … Running `env GONOPROXY=github.com/me/app,github.com/me/kit go get -u -t ./...`",
+        "  … Running `env GOWORK=off GONOPROXY=github.com/me/app,github.com/me/kit"
+        " go get -u -t ./...`",
         "  … Running `go mod download`",
         "  ✔ Installed go.mod",
     ]
