@@ -1,4 +1,5 @@
-"""📁 A directory with a devbox.json in no repository, made one with `git init` when asked."""
+"""📁 A directory with a devbox.json in no repository, which repo-fix makes one with
+`git init`, unless it holds repositories."""
 
 from dataclasses import dataclass
 
@@ -17,12 +18,8 @@ class NotARepo:
 
 class Init(Plugin):
     name = "init"
+    stage = Stage.INIT
     checks_directories = True
-
-    def __init__(self, fixes: bool) -> None:
-        """With fixes, each directory with a devbox.json is made a repository, unless it holds
-        repositories; otherwise it's only reported."""
-        self.stage = Stage.INIT if fixes else None
 
     def check(self, directory: Directory) -> list[Problem]:
         return [] if directory.is_repo or directory.holds_repositories else [NotARepo()]

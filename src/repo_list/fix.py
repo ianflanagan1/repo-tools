@@ -41,8 +41,8 @@ even when its dependency's fix failed. In each:
                          version tag that change more than lock files, or a package never
                          released, are released as the next patch version with `github release`
                          or `bitbucket release`
-  📁 not a repository    with --init only: initialised, asked for its integration, git host and
-                         visibility, then committed and published
+  📁 not a repository    a directory with a devbox.json: initialised, asked for its integration,
+                         git host and visibility, then committed and published
   🐘 Packagist           with --packagist only, for a package of your vendor's, once released:
                          `packagist publish`, then `packagist update`, which waits until
                          Packagist has what was pushed
@@ -82,11 +82,6 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__,
     )
     parser.add_argument("path", nargs="?", help="default: root in config.toml, or ~/projects")
-    parser.add_argument(
-        "--init",
-        action="store_true",
-        help="make each directory with a devbox.json a repository, and publish it",
-    )
     parser.add_argument(
         "--no-ci-wait", action="store_true", help="don't wait for CI after publishing"
     )
@@ -132,7 +127,6 @@ def main(argv: list[str] | None = None) -> int:
             for n in dependencies.names(d.path)
             if n.ecosystem is Ecosystem.GO
         ),
-        init=args.init,
         wait_for_ci=not args.no_ci_wait,
     )
     scan.survey(directories, active, fetch_first=True)

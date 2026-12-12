@@ -39,7 +39,6 @@ def built_in(
     *,
     upgrade_locks: bool,
     own_go_modules: Sequence[str],
-    init: bool = False,
     wait_for_ci: bool = True,
 ) -> list[Plugin]:
     """The built-in plugins, in the order their problems are shown.
@@ -48,15 +47,15 @@ def built_in(
     reported where a lock file holds one at less than its latest; settings say which are yours.
     Lock files are upgraded in full, and what they hold installed, only with upgrade_locks; the
     upgrade asks the repository of each of own_go_modules, the Go modules here, for it directly.
-    A directory with a devbox.json is made a repository only with init. pinned is every name the
-    directories pin, which makes a Python project a package, offering every directory whose flake
-    has an output for other flakes, which makes it one, and providers the repository each package
-    of yours comes from. announce shows each run of an agent, such as the commit skill's,
-    as it starts. Commits are checked for a private email only when settings name some.
+    pinned is every name the directories pin, which makes a Python project a package, offering
+    every directory whose flake has an output for other flakes, which makes it one, and providers
+    the repository each package of yours comes from. announce shows each run of an agent, such as
+    the commit skill's, as it starts. Commits are checked for a private email only when settings
+    name some.
     """
     ordered = [e for e in Ecosystem if e in chosen]
     return [
-        Init(fixes=init),
+        Init(),
         Publish(wait_for_ci=wait_for_ci),
         Uncommitted(ClaudeCode(None, COMMIT_TIMEOUT_SECONDS, announce)),
         *([PrivateEmail(settings.private_emails)] if settings.private_emails else []),
