@@ -14,7 +14,7 @@ wheels = [
 [[package]]
 name = "cli-kit"
 version = "0.1.0"
-source = { git = "https://github.com/ianflanagan1/cli-kit?branch=main#880e8df85ca43468c5fcc05dc34d4983ccf4cc31" }
+source = { git = "https://github.com/ianflanagan1/cli-kit?branch=main#ee644c49ecaacbf711acf13e2f52b419e5effa62" }
 
 [[package]]
 name = "colorama"
