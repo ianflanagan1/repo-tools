@@ -94,6 +94,14 @@ class Projects:
         record = {"pid": os.getpid(), "state": state}
         (sessions / f"{session}.json").write_text(json.dumps(record))
 
+    def devbox_project(self, name: str) -> Path:
+        """A directory under the root with a devbox.json and a file, in no repository."""
+        project = self.root / name
+        project.mkdir(parents=True)
+        (project / "devbox.json").write_text("{}\n")
+        (project / "todo").write_text("x\n")
+        return project
+
     def local_repo(self, name: str) -> Path:
         """A repository under the root with one commit and no remote."""
         return self._repo(name, self.next_git_host)

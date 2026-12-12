@@ -14,6 +14,7 @@ with ✔ in its place:
   👻 commits on detached HEAD     📡 fetch failed (with --fetch)
   🐘 Packagist (with --packagist) 💥 git failed
   🔴 npm (with --npm)             🔧 no integration, or a wrong one
+  📂 project holding repositories
   🧭 origin isn't on the git host .config/ianf-repo-tools.toml puts it on, or seen by who it
      says (with --fetch), or its git host couldn't say (with --fetch)
   🔧 origin on GitHub or Bitbucket, but no git-host or visibility for it in
@@ -37,7 +38,9 @@ has checked out, as the integration says. Each repository sets its own, in its
 .config/ianf-repo-tools.toml; there's no default. One that sets none is asked for one on the
 terminal, which is set in its copy; skip, or no terminal, leaves it unset, and asks again next
 time.
-A directory that holds files but is in no repository is listed as not a git repository. With
+A directory with a devbox.json in no repository is listed as not a git repository, or as a
+project holding repositories when there are repositories below it. Any other directory is
+searched, whatever files it holds. With
 --packagist, each package of your Packagist vendor's is checked: not on Packagist, Packagist
 lacking a version tag or branch commit that is on origin, or the check failed. A Composer
 project, an app, isn't a package. With --npm, each package of your npm scope's that isn't private

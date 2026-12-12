@@ -48,7 +48,7 @@ def built_in(
     reported where a lock file holds one at less than its latest; settings say which are yours.
     Lock files are upgraded in full, and what they hold installed, only with upgrade_locks; the
     upgrade asks the repository of each of own_go_modules, the Go modules here, for it directly.
-    A directory of files is made a repository only with init. pinned is every name the
+    A directory with a devbox.json is made a repository only with init. pinned is every name the
     directories pin, which makes a Python project a package, offering every directory whose flake
     has an output for other flakes, which makes it one, and providers the repository each package
     of yours comes from. announce shows each run of an agent, such as the commit skill's,

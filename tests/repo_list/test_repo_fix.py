@@ -2045,8 +2045,7 @@ def test_a_go_module_another_requires_is_released_then_upgraded_in_its_go_mod_an
 
 
 def test_a_directory_of_files_is_left_alone_by_default(projects, fakes, repo_fix):
-    (projects.root / "notes").mkdir()
-    (projects.root / "notes" / "todo").write_text("x\n")
+    projects.devbox_project("notes")
     result = repo_fix()
     assert result.progress == []
     assert result.listing == ["notes  ✘ 📁 not a git repository"]
@@ -2056,19 +2055,24 @@ def test_a_directory_of_files_is_left_alone_by_default(projects, fakes, repo_fix
 def test_a_root_holding_a_file_beside_its_repositories_is_searched_rather_than_taken_as_one(
     projects, fakes, repo_fix
 ):
-    (projects.root / "notes").mkdir()
-    (projects.root / "notes" / "todo").write_text("x\n")
+    projects.devbox_project("notes")
     (projects.root / "stray").write_text("x\n")
     result = repo_fix()
     assert result.listing == ["notes  ✘ 📁 not a git repository"]
 
 
+def test_the_init_flag_leaves_a_project_holding_repositories_alone(projects, fakes, repo_fix):
+    notes = projects.devbox_project("notes")
+    projects.pushed_repo("notes/a")
+    result = repo_fix("--init")
+    assert not (notes / ".git").exists()
+    assert result.listing == ["notes  ✘ 📂 project holding repositories"]
+
+
 def test_the_init_flag_makes_a_directory_of_files_a_published_repository(
     projects, fakes, repo_fix, terminal
 ):
-    notes = projects.root / "notes"
-    notes.mkdir()
-    (notes / "todo").write_text("x\n")
+    projects.devbox_project("notes")
     terminal.answer("direct", "github", "public")
     result = repo_fix("--init")
     assert result.progress[:2] == ["notes", "  ✔ Initialised a git repository"]
@@ -2079,9 +2083,7 @@ def test_the_init_flag_makes_a_directory_of_files_a_published_repository(
 def test_with_no_terminal_a_directory_made_a_repository_is_committed_but_not_published(
     projects, fakes, repo_fix
 ):
-    notes = projects.root / "notes"
-    notes.mkdir()
-    (notes / "todo").write_text("x\n")
+    notes = projects.devbox_project("notes")
     result = repo_fix("--init")
     assert result.progress[-1].startswith("  ✘ Not published:")
     assert subjects(notes) == ["Fake commit"]
@@ -2093,9 +2095,7 @@ def test_with_no_terminal_a_directory_made_a_repository_is_committed_but_not_pub
 def test_the_integration_git_host_and_visibility_of_a_new_repository_are_asked_before_its_commit(
     projects, fakes, repo_fix, terminal
 ):
-    notes = projects.root / "notes"
-    notes.mkdir()
-    (notes / "todo").write_text("x\n")
+    projects.devbox_project("notes")
     terminal.answer("direct", "github", "private")
     result = repo_fix("--init")
     assert terminal.prompts == [
@@ -2111,9 +2111,7 @@ def test_the_integration_git_host_and_visibility_of_a_new_repository_are_asked_b
 def test_with_pr_integration_a_new_repository_s_first_commit_is_made_on_the_trunk(
     projects, fakes, repo_fix, terminal
 ):
-    notes = projects.root / "notes"
-    notes.mkdir()
-    (notes / "todo").write_text("x\n")
+    projects.devbox_project("notes")
     terminal.answer("pr-rebase", "github", "public")
     result = repo_fix("--init")
     assert subjects(fakes.remote) == ["Fake commit"]

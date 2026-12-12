@@ -345,8 +345,7 @@ def test_problems_line_up_after_the_longest_path(projects, run):
 
 def test_problems_line_up_after_the_branches_even_for_a_directory_without_one(projects, run):
     projects.local_repo("a")
-    (projects.root / "notes").mkdir()
-    (projects.root / "notes" / "todo").write_text("x\n")
+    projects.devbox_project("notes")
     assert run().listing == [
         "🏠 🔌    a      main  ✘ 🔌 no remote",
         "         notes        ✘ 📁 not a git repository",
@@ -368,10 +367,38 @@ def test_repositories_are_listed_by_path_from_the_root_in_name_order(projects, r
     ]
 
 
-def test_a_directory_of_files_in_no_repository_is_reported(projects, run):
+def test_a_directory_with_a_devbox_json_in_no_repository_is_reported(projects, run):
+    projects.devbox_project("notes")
+    assert run().listing == ["notes  ✘ 📁 not a git repository"]
+
+
+def test_a_directory_of_files_without_a_devbox_json_is_searched_rather_than_reported(projects, run):
     (projects.root / "notes").mkdir()
     (projects.root / "notes" / "todo").write_text("x\n")
+    projects.devbox_project("notes/draft")
+    assert run().listing == ["notes/draft  ✘ 📁 not a git repository"]
+
+
+def test_files_beside_repositories_are_ignored(projects, run):
+    (projects.root / "go").mkdir()
+    (projects.root / "go" / "shared.go.work").write_text("go 1.24\n")
+    projects.pushed_repo("go/a")
+    assert run("--all").listing == ["🏠 ❔    go/a  main  ✔"]
+
+
+def test_a_directory_with_a_devbox_json_and_devbox_projects_below_it_is_one_project(projects, run):
+    projects.devbox_project("notes")
+    projects.devbox_project("notes/tests/fixture")
     assert run().listing == ["notes  ✘ 📁 not a git repository"]
+
+
+def test_a_directory_with_a_devbox_json_holding_a_repository_is_reported_beside_it(projects, run):
+    projects.devbox_project("notes")
+    projects.pushed_repo("notes/a")
+    assert run("--all").listing == [
+        "         notes          ✘ 📂 project holding repositories",
+        "🏠 ❔    notes/a  main  ✔",
+    ]
 
 
 def test_a_directory_holding_only_directories_is_searched_rather_than_reported(projects, run):

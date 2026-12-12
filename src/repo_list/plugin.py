@@ -20,7 +20,7 @@ class Stage(Enum):
     """When repo-fix runs a plugin's fix. The stages run in this order."""
 
     INIT = "init"
-    """Make a directory of files a repository."""
+    """Make a directory with a devbox.json a repository."""
     COMMIT = "commit"
     """Commit the work in the working tree."""
     BEFORE_PUSH = "before-push"

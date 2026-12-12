@@ -53,6 +53,15 @@ class GitFailed:
 
 
 @dataclass(frozen=True)
+class HoldsRepositories:
+    """A directory with a devbox.json, in no repository, that has repositories below it, so making
+    it one would nest them."""
+
+    def describe(self) -> str:
+        return "📂 project holding repositories"
+
+
+@dataclass(frozen=True)
 class ConfigInvalid:
     """The repository's .config/ianf-repo-tools.toml has a setting that can't be used."""
 
@@ -101,10 +110,13 @@ class Place:
 
 @dataclass
 class Directory:
-    """A repository, or a directory of files that should probably be one."""
+    """A repository, or a directory with a devbox.json that should probably be one."""
 
     path: Path
     is_repo: bool
+    holds_repositories: bool = False
+    """Whether it's a directory with a devbox.json in no repository that has repositories below
+    it, so it can't be made one."""
     fetch_failed: bool = False
     """Whether fetching its remotes failed, so what's on them isn't known."""
     fetched: bool = False
@@ -114,7 +126,7 @@ class Directory:
     found: dict[str, list[Problem]] = field(default_factory=dict)
     """What each plugin's check found, by the plugin's name."""
     place: Place | None = None
-    """Where it stands among its repository's worktrees; None for a directory of files, or a
+    """Where it stands among its repository's worktrees; None for a directory in no repository, or a
     repository git couldn't read."""
     config_error: str | None = None
     """What's wrong with its .config/ianf-repo-tools.toml, when something is."""
@@ -127,11 +139,12 @@ class Directory:
     @property
     def problems(self) -> list[Problem]:
         """What the plugins found that needs attention, in their order, then whether fetch or
-        git failed. A config error is the only problem shown, as nothing else can be judged
-        until it's fixed."""
+        git failed, or that it holds repositories. A config error is the only problem shown, as
+        nothing else can be judged until it's fixed."""
         if self.config_error:
             return [ConfigInvalid(self.config_error)]
         return [
+            *([HoldsRepositories()] if self.holds_repositories else []),
             *(
                 p
                 for problems in self.found.values()
@@ -170,38 +183,39 @@ class Directory:
 def named_by(path: Path) -> tuple[Path, list[Directory]]:
     """The directories a path names, and the root their paths are shown from: a repository alone,
     from its parent, or else every directory found under it, from the path itself."""
-    directory = classify(path)
-    if directory and directory.is_repo:
-        return path.parent, [directory]
+    if (path / ".git").exists():
+        return path.parent, [Directory(path, is_repo=True)]
     return path, find(path)
 
 
 def find(directory: Path) -> list[Directory]:
-    """The repositories below directory, and the directories of files in no repository, in name
-    order.
+    """The repositories below directory, and the directories with a devbox.json in no repository,
+    in name order.
 
-    A directory holding only directories is a group, and is searched. Repositories are assumed
-    not to be nested, so the search stops at each one and never walks into node_modules and the
-    like. Hidden directories and symlinks are skipped.
+    Repositories are assumed not to be nested, so the search stops at each one and never walks
+    into node_modules and the like. A directory with a devbox.json is a project that should
+    probably be a repository, unless there are repositories below it, which are listed after it.
+    Any other directory is a group, and is searched, whatever files it holds beside them, so a
+    directory is never taken for a project by mistake. Hidden directories and symlinks are skipped.
     """
     found = []
     for child in sorted(directory.iterdir()):
         if child.name.startswith(".") or child.is_symlink() or not child.is_dir():
             continue
-        if found_directory := classify(child):
-            found.append(found_directory)
-        else:
-            found.extend(find(child))
+        found.extend(_found_at(child))
     return found
 
 
-def classify(directory: Path) -> Directory | None:
-    """directory as a repository or a directory of files, or None for a group of directories."""
+def _found_at(directory: Path) -> list[Directory]:
+    """The repository or project directory is, or what's found below it if it's a group."""
     if (directory / ".git").exists():
-        return Directory(directory, is_repo=True)
-    if any(f.is_file() and f.name != ".DS_Store" for f in directory.iterdir()):
-        return Directory(directory, is_repo=False)
-    return None
+        return [Directory(directory, is_repo=True)]
+    below = find(directory)
+    if not (directory / "devbox.json").is_file():
+        return below
+    if any(d.is_repo for d in below):
+        return [Directory(directory, is_repo=False, holds_repositories=True), *below]
+    return [Directory(directory, is_repo=False)]
 
 
 def survey(directories: list[Directory], plugins: list[Plugin], fetch_first: bool) -> None:

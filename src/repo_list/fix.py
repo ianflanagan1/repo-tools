@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--init",
         action="store_true",
-        help="make each directory of files a repository, and publish it",
+        help="make each directory with a devbox.json a repository, and publish it",
     )
     parser.add_argument(
         "--no-ci-wait", action="store_true", help="don't wait for CI after publishing"
