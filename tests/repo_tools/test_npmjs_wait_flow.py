@@ -35,8 +35,8 @@ def services(monkeypatch: pytest.MonkeyPatch) -> Npm:
 
 @pytest.fixture
 def package(tmp_path: Path) -> Path:
-    (tmp_path / "package.json").write_text('{"name": "@me/thing"}')
-    subprocess.run(
+    _ = (tmp_path / "package.json").write_text('{"name": "@me/thing"}')
+    _ = subprocess.run(
         ["git", "init", "--quiet", "--initial-branch", "main", str(tmp_path)], check=True
     )
     return tmp_path
@@ -61,7 +61,7 @@ def test_a_package_npm_is_up_to_date_on_has_nothing_to_do(services, package):
 def test_a_version_that_does_not_land_in_time_fails_saying_where_to_look(services, package):
     services.lacking = [["v0.2.0", "v0.3.0"]]
     with pytest.raises(Failure) as failure:
-        wait(package)
+        _ = wait(package)
     assert failure.value.message == "npm still lacks v0.2.0, v0.3.0."
     assert failure.value.details == (
         "The publish workflow may still be running, or it failed. Its runs:",
@@ -72,16 +72,16 @@ def test_a_version_that_does_not_land_in_time_fails_saying_where_to_look(service
 def test_a_package_not_on_npm_is_refused(services, package):
     services.lacking = [None]
     with pytest.raises(Precondition, match="@me/thing isn't on npm") as problem:
-        wait(package)
+        _ = wait(package)
     assert problem.value.details == ("Run `npmjs publish` first.",)
 
 
 def test_a_package_without_an_origin_is_refused(services, package, monkeypatch):
     monkeypatch.setattr(clone, "origin_url", lambda directory: None)
     with pytest.raises(Precondition, match="No origin remote"):
-        wait(package)
+        _ = wait(package)
 
 
 def test_a_missing_directory_is_refused(services, tmp_path):
     with pytest.raises(Precondition, match="No such directory"):
-        wait(tmp_path / "missing")
+        _ = wait(tmp_path / "missing")

@@ -27,16 +27,16 @@ class Model:
 
 
 def git(directory: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(directory), *args], check=True, capture_output=True)
+    _ = subprocess.run(["git", "-C", str(directory), *args], check=True, capture_output=True)
 
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     git(tmp_path, "init", "--quiet", "--initial-branch", "main")
-    (tmp_path / "README.md").write_text("# Thing\nSorts socks.\n")
+    _ = (tmp_path / "README.md").write_text("# Thing\nSorts socks.\n")
     (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "sort.py").write_text("")
-    (tmp_path / "src" / "README.md").write_text("Nested readme")
+    _ = (tmp_path / "src" / "sort.py").write_text("")
+    _ = (tmp_path / "src" / "README.md").write_text("Nested readme")
     git(tmp_path, "add", "--all")
     return tmp_path
 
@@ -55,7 +55,7 @@ def test_untracked_files_are_never_shown_to_the_model(project):
     (project / ".env").write_text("SECRET=1")
     (project / "CLAUDE.md").write_text("untracked notes")
     model = Model("Sorts socks.")
-    generate(project, "thing", model, 350)
+    _ = generate(project, "thing", model, 350)
     [prompt] = model.prompts
     assert ".env" not in prompt
     assert "untracked notes" not in prompt
@@ -104,7 +104,7 @@ def test_the_configured_providers_small_model_writes(monkeypatch: pytest.MonkeyP
 
 def test_the_model_is_asked_with_the_purpose_to_announce(project: Path):
     model = Model("Sorts socks.")
-    generate(project, "thing", model, 350)
+    _ = generate(project, "thing", model, 350)
     assert model.purposes == ["Writing a description for thing"]
 
 

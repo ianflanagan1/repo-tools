@@ -45,8 +45,8 @@ def services(monkeypatch: pytest.MonkeyPatch) -> Services:
 
 @pytest.fixture
 def clone(tmp_path: Path) -> Path:
-    git(tmp_path, "init", "--quiet", "--initial-branch", "main")
-    git(tmp_path, "remote", "add", "origin", "git@github.com:me/old.git")
+    _ = git(tmp_path, "init", "--quiet", "--initial-branch", "main")
+    _ = git(tmp_path, "remote", "add", "origin", "git@github.com:me/old.git")
     return tmp_path
 
 
@@ -64,13 +64,13 @@ def test_renaming_renames_the_repo_and_points_origin_at_the_new_name(services, c
 
 
 def test_an_https_origin_keeps_its_form(services, clone):
-    git(clone, "remote", "set-url", "origin", "https://github.com/me/old")
-    rename(clone, "new")
+    _ = git(clone, "remote", "set-url", "origin", "https://github.com/me/old")
+    _ = rename(clone, "new")
     assert origin(clone) == "https://github.com/me/new"
 
 
 def test_renaming_again_has_nothing_to_do(services, clone):
-    rename(clone, "new")
+    _ = rename(clone, "new")
     outcome.reset()
     result = rename(clone, "new")
     assert isinstance(result, NothingToDo)
@@ -79,37 +79,37 @@ def test_renaming_again_has_nothing_to_do(services, clone):
 
 def test_a_repo_renamed_on_github_but_not_in_origin_only_has_origin_pointed_at_it(services, clone):
     services.rename("me/old", "new")
-    rename(clone, "new")
+    _ = rename(clone, "new")
     assert outcome.changes() == ["Pointed origin at me/new"]
 
 
 def test_a_package_on_packagist_is_pointed_at_the_new_url(services, clone):
     (clone / "composer.json").write_text('{"name": "me/thing"}')
     services.packagist["me/thing"] = "https://github.com/me/old"
-    rename(clone, "new")
+    _ = rename(clone, "new")
     assert services.packagist["me/thing"] == "https://github.com/me/new"
     assert outcome.changes()[-1] == "Pointed me/thing on Packagist at https://github.com/me/new"
 
 
 def test_a_package_not_on_packagist_is_left_off_it(services, clone):
     (clone / "composer.json").write_text('{"name": "me/thing"}')
-    rename(clone, "new")
+    _ = rename(clone, "new")
     assert services.packagist == {}
 
 
 def test_a_new_name_with_an_owner_is_refused(services, clone):
     with pytest.raises(Precondition, match="without the owner"):
-        rename(clone, "someone/new")
+        _ = rename(clone, "someone/new")
     assert services.names == {"me/old": "me/old"}
 
 
 def test_a_repo_github_does_not_have_is_refused(services, clone):
     services.names = {}
     with pytest.raises(Precondition, match="gh can't see a repo me/old"):
-        rename(clone, "new")
+        _ = rename(clone, "new")
 
 
 def test_a_clone_without_an_origin_is_refused(services, clone):
-    git(clone, "remote", "remove", "origin")
+    _ = git(clone, "remote", "remove", "origin")
     with pytest.raises(Precondition, match="No origin remote"):
-        rename(clone, "new")
+        _ = rename(clone, "new")

@@ -36,7 +36,7 @@ def test_archives_the_repo_and_gives_its_url(fakes: Fakes):
 
 
 def test_archives_a_repo_given_by_bare_name_under_the_current_user(fakes: Fakes):
-    archive("thing")
+    _ = archive("thing")
     assert fakes.archive_calls == ["me/thing"]
 
 
@@ -50,5 +50,5 @@ def test_has_nothing_to_do_for_a_repo_that_is_already_archived(fakes: Fakes):
 
 def test_fails_for_a_repo_gh_cannot_see(fakes: Fakes):
     with pytest.raises(Precondition, match="can't see a repo me/missing"):
-        archive("me/missing")
+        _ = archive("me/missing")
     assert fakes.archive_calls == []

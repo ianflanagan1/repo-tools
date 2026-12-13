@@ -17,6 +17,7 @@ import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 from repo_list.git import git, in_progress, run
 from repo_list.git_hosts import GitHost, LocalOnly
@@ -53,6 +54,7 @@ class PrivateEmail(Plugin):
         self.private = private
         self.check_bitbucket = check_bitbucket
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         place = directory.place
         if place is None or isinstance(place.origin, LocalOnly):
@@ -72,6 +74,7 @@ class PrivateEmail(Plugin):
                 problems.append(ShowsPrivate(branch, shown))
         return problems
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         """Rewrites the commits on the branch checked out that show a private email. Says whether
         none is left to push."""
@@ -81,7 +84,7 @@ class PrivateEmail(Plugin):
         if any(isinstance(p, CommitsAsPrivate) for p in problems):
             log.failed(
                 "Not pushing: git commits here as a private email; set user.email for this"
-                " git host",
+                + " git host",
             )
             return False
         head = directory.place.head
@@ -89,7 +92,7 @@ class PrivateEmail(Plugin):
             if isinstance(problem, ShowsPrivate) and problem.branch != head:
                 log.failed(
                     f"Not pushing: {problem.branch} has commits showing a private email; check it"
-                    " out and run repo-fix there",
+                    + " out and run repo-fix there",
                 )
                 return False
         if head is None or not any(isinstance(p, ShowsPrivate) for p in problems):
@@ -107,7 +110,7 @@ class PrivateEmail(Plugin):
         if int(git(repo, "rev-list", "--count", "--merges", *unpushed)):
             log.failed(
                 f"Not pushing: {branch} has commits showing a private email among merges;"
-                " rewrite them yourself",
+                + " rewrite them yourself",
             )
             return False
 
@@ -136,7 +139,7 @@ class PrivateEmail(Plugin):
         onto = [parent] if parent else ["--root"]
         rebased = run(repo, "rebase", "--quiet", "--exec", command, *onto)
         if rebased.returncode != 0:
-            run(repo, "rebase", "--abort")
+            _ = run(repo, "rebase", "--abort")
             log.failed(f"Rewriting {branch} failed:", *rebased.stderr.splitlines())
             return False
         if self._showing(repo, branch):

@@ -74,7 +74,7 @@ def rename(directory: Path, new_name: str) -> Done | NothingToDo:
 
     # 2. Origin
     if named != target:
-        output(
+        _ = output(
             "git",
             "-C",
             str(directory),

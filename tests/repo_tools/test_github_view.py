@@ -18,7 +18,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_prints_the_repos_details_as_one_json_object(capsys: pytest.CaptureFixture[str]):
-    view("me/thing")
+    _ = view("me/thing")
     assert json.loads(capsys.readouterr().out) == {
         "repo": "me/thing",
         "visibility": "public",
@@ -35,4 +35,4 @@ def test_ends_with_a_summary_and_changes_nothing():
 
 def test_fails_for_a_repo_gh_cannot_see():
     with pytest.raises(Precondition, match="can't see a repo me/missing"):
-        view("me/missing")
+        _ = view("me/missing")

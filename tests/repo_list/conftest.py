@@ -21,6 +21,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 import pytest
 from cli_kit import terminal as cli_terminal
@@ -35,7 +36,7 @@ from repo_tools.packagist import api as packagist_api
 
 
 def git(*args: str | Path) -> None:
-    subprocess.run(["git", *map(str, args)], check=True, capture_output=True)
+    _ = subprocess.run(["git", *map(str, args)], check=True, capture_output=True)
 
 
 CONFIG = '[packagist]\nvendor = "me"\n\n[npm]\nscope = "@me"\n'
@@ -48,7 +49,7 @@ class Projects:
         self.root = home / "projects"
         self.remotes = tmp_path / "remotes"
         self.config = tmp_path / "config.toml"
-        self.config.write_text(CONFIG)
+        _ = self.config.write_text(CONFIG)
         self.next_integration: str | None = "direct"
         self.next_git_host: str | None = "github"
         self.next_visibility: str | None = "public"
@@ -92,14 +93,14 @@ class Projects:
         sessions = git_dir / "claude-sessions"
         sessions.mkdir(exist_ok=True)
         record = {"pid": os.getpid(), "state": state}
-        (sessions / f"{session}.json").write_text(json.dumps(record))
+        _ = (sessions / f"{session}.json").write_text(json.dumps(record))
 
     def devbox_project(self, name: str) -> Path:
         """A directory under the root with a devbox.json and a file, in no repository."""
         project = self.root / name
         project.mkdir(parents=True)
-        (project / "devbox.json").write_text("{}\n")
-        (project / "todo").write_text("x\n")
+        _ = (project / "devbox.json").write_text("{}\n")
+        _ = (project / "todo").write_text("x\n")
         return project
 
     def local_repo(self, name: str) -> Path:
@@ -117,7 +118,7 @@ class Projects:
         if lines:
             (repo / ".config").mkdir()
             settings = "version = 1\n" + "\n".join(lines) + "\n"
-            (repo / ".config" / "ianf-repo-tools.toml").write_text(settings)
+            _ = (repo / ".config" / "ianf-repo-tools.toml").write_text(settings)
         self.commit(repo, "init")
         return repo
 
@@ -143,7 +144,7 @@ class Projects:
     def package(self, name: str, vendor: str = "me") -> Path:
         """A pushed repository whose composer.json names it vendor/name, released as v1.0.0."""
         repo = self.pushed_repo(name)
-        (repo / "composer.json").write_text(json.dumps({"name": f"{vendor}/{name}"}))
+        _ = (repo / "composer.json").write_text(json.dumps({"name": f"{vendor}/{name}"}))
         git("-C", repo, "add", "--all")
         git("-C", repo, "commit", "--quiet", "--message", "composer.json")
         git("-C", repo, "push", "--quiet")
@@ -153,7 +154,7 @@ class Projects:
     def npm_package(self, name: str, manifest: dict) -> Path:
         """A pushed repository whose package.json is manifest, released as v1.0.0."""
         repo = self.pushed_repo(name)
-        (repo / "package.json").write_text(json.dumps(manifest))
+        _ = (repo / "package.json").write_text(json.dumps(manifest))
         git("-C", repo, "add", "--all")
         git("-C", repo, "commit", "--quiet", "--message", "package.json")
         git("-C", repo, "push", "--quiet")
@@ -175,7 +176,7 @@ class Projects:
     def python_project(self, name: str, pyproject: str) -> Path:
         """A pushed repository whose pyproject.toml is pyproject."""
         repo = self.pushed_repo(name)
-        (repo / "pyproject.toml").write_text(pyproject)
+        _ = (repo / "pyproject.toml").write_text(pyproject)
         git("-C", repo, "add", "--all")
         git("-C", repo, "commit", "--quiet", "--message", "pyproject.toml")
         git("-C", repo, "push", "--quiet")
@@ -184,10 +185,10 @@ class Projects:
     def flake(self, name: str, flake_nix: str) -> Path:
         """A pushed repository whose flake.nix is flake_nix, locked by the real Nix."""
         repo = self.pushed_repo(name)
-        (repo / "flake.nix").write_text(flake_nix)
+        _ = (repo / "flake.nix").write_text(flake_nix)
         git("-C", repo, "add", "flake.nix")
         nix = ["nix", "--extra-experimental-features", "nix-command flakes"]
-        subprocess.run([*nix, "flake", "lock"], cwd=repo, check=True, capture_output=True)
+        _ = subprocess.run([*nix, "flake", "lock"], cwd=repo, check=True, capture_output=True)
         git("-C", repo, "add", "--all")
         git("-C", repo, "commit", "--quiet", "--message", "Flake")
         git("-C", repo, "push", "--quiet")
@@ -200,7 +201,7 @@ class Projects:
         app = self.flake(
             "app",
             f'{{ inputs.kit.url = "git+file://{self.origin(kit)}";\n'
-            "  outputs = { self, kit }: { devShells = {}; }; }\n",
+            + "  outputs = { self, kit }: { devShells = {}; }; }\n",
         )
         return kit, app
 
@@ -217,20 +218,20 @@ class Projects:
     def private_emails(self, *emails: str) -> None:
         """Names emails as private in the project's config.toml."""
         listed = ", ".join(f'"{email}"' for email in emails)
-        self.config.write_text(CONFIG + f"\n[email]\nprivate = [{listed}]\n")
+        _ = self.config.write_text(CONFIG + f"\n[email]\nprivate = [{listed}]\n")
 
     def check_bitbucket_emails(self, check: bool) -> None:
         """Sets whether repositories on Bitbucket are checked for a private email, in the
         [email] table private_emails wrote, which this must follow."""
         with open(self.config, "a") as config:
-            config.write(f"check-bitbucket = {str(check).lower()}\n")
+            _ = config.write(f"check-bitbucket = {str(check).lower()}\n")
 
     @staticmethod
     def commit_as(repo: Path, message: str, author: str, committer: str, date: str) -> None:
         """Add a line to the repo's file f and commit it with author and committer as their
         emails, and date as the author date."""
         with open(repo / "f", "a") as f:
-            f.write(message + "\n")
+            _ = f.write(message + "\n")
         git("-C", repo, "add", "--all")
         git(
             "-C",
@@ -249,7 +250,7 @@ class Projects:
     def commit(repo: Path, message: str) -> None:
         """Add a line to the repo's file f and commit it."""
         with open(repo / "f", "a") as f:
-            f.write(message + "\n")
+            _ = f.write(message + "\n")
         git("-C", repo, "add", "--all")
         git("-C", repo, "commit", "--quiet", "--message", message)
 
@@ -280,13 +281,13 @@ class Packagist:
 
     def __init__(self, file: Path) -> None:
         self.file = file
-        self.file.write_text("{}")
+        _ = self.file.write_text("{}")
 
     def lacking(self) -> dict[str, list[str]]:
         return json.loads(self.file.read_text())
 
     def has(self, package: str, lacking: list[str] | None = None) -> None:
-        self.file.write_text(json.dumps(self.lacking() | {package: lacking or []}))
+        _ = self.file.write_text(json.dumps(self.lacking() | {package: lacking or []}))
 
     def lacks(self, package: str, directory: Path) -> list[str] | None:
         return self.lacking().get(package)
@@ -305,13 +306,13 @@ class Npm:
 
     def __init__(self, file: Path) -> None:
         self.file = file
-        self.file.write_text("{}")
+        _ = self.file.write_text("{}")
 
     def lacking(self) -> dict[str, list[str]]:
         return json.loads(self.file.read_text())
 
     def has(self, package: str, lacking: list[str]) -> None:
-        self.file.write_text(json.dumps(self.lacking() | {package: lacking}))
+        _ = self.file.write_text(json.dumps(self.lacking() | {package: lacking}))
 
     def lacks(self, package: str, directory: Path) -> list[str] | None:
         return self.lacking().get(package)
@@ -408,12 +409,14 @@ class FakePlugin(Plugin):
         self.fails = False
         self.then = lambda: None
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         self.calls.append(f"check {self.name}")
         if self.git_fails:
             raise subprocess.CalledProcessError(128, ["git"])
         return [Found(what) for what in self.finds]
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         self.calls.append(f"fix {self.name}: {', '.join(p.describe() for p in problems)}")
         if self.fails:

@@ -88,8 +88,8 @@ class _Arguments(ecosystems.EcosystemFlags):
 
 def main(argv: list[str] | None = None) -> int:
     parser = cli.ArgumentParser("repo-fix", __doc__, add_help=True)
-    parser.add_argument("path", nargs="?", help="default: root in config.toml, or ~/projects")
-    parser.add_argument(
+    _ = parser.add_argument("path", nargs="?", help="default: root in config.toml, or ~/projects")
+    _ = parser.add_argument(
         "--no-ci-wait", action="store_true", help="don't wait for CI after publishing"
     )
     ecosystems.add_flags(
@@ -247,7 +247,7 @@ class Log:
         print(f"  {mark} {line if ok else colour(YELLOW, line)}")
         for detail in details:
             print(f"    {colour(GREY, detail)}")
-        sys.stdout.flush()
+        _ = sys.stdout.flush()
 
     def begin(self, line: str) -> None:
         self._header()

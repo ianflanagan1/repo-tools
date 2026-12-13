@@ -7,6 +7,7 @@ inactive once a newer one to the same environment succeeds, so inactive counts a
 
 import json
 from datetime import UTC, datetime
+from typing import override
 
 from cli_kit.outcome import Failure, Precondition
 from cli_kit.proc import output
@@ -64,16 +65,20 @@ query($owner: String!, $name: String!, $base: String, $after: String) {
 class GitHub(GitHostApi):
     name = "GitHub"
 
+    @override
     def full_name(self, repo: str) -> str:
         return api.full_name(repo)
 
+    @override
     def url(self, repo: str) -> str:
         return api.ssh_url(repo)
 
+    @override
     def main_branch(self, repo: str) -> str:
         self._must_exist(repo)
         return output("gh", "api", f"repos/{repo}", "--jq", ".default_branch")
 
+    @override
     def file(self, repo: str, revision: str, path: str) -> str | None:
         self._must_exist(repo)
         try:
@@ -89,10 +94,12 @@ class GitHub(GitHostApi):
                 return None
             raise
 
+    @override
     def environments(self, repo: str) -> list[str]:
         self._must_exist(repo)
         return _environments(repo)
 
+    @override
     def deployments(self, repo: str, environment: str, since: datetime) -> list[Deployment]:
         self._must_exist(repo)
         # GitHub matches the environment exactly, so it's named as GitHub has it.
@@ -106,6 +113,7 @@ class GitHub(GitHostApi):
             found.append(_deployment(repo, node))
         return found
 
+    @override
     def merged_pull_requests(
         self, repo: str, since: datetime, base: str | None = None
     ) -> list[PullRequest]:
@@ -118,6 +126,7 @@ class GitHub(GitHostApi):
                 found.append(_pull_request(node))
         return sorted(found, key=lambda pull: pull.merged_at, reverse=True)
 
+    @override
     def commits_between(self, repo: str, base: str, head: str) -> list[Commit]:
         self._must_exist(repo)
         jq = (

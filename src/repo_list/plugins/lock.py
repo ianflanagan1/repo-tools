@@ -31,6 +31,7 @@ import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 from repo_list import ecosystems
 from repo_list.git import git, in_progress, run
@@ -99,6 +100,7 @@ class Lock(Plugin):
         self.own_go_modules = own_go_modules
         """The path of each Go module here, which an upgrade asks its repository for directly."""
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         """For each lock file, what upgrading it would change, when the trunk is checked out here
         with direct integration, and whether what's installed differs from what it holds."""
@@ -116,6 +118,7 @@ class Lock(Plugin):
                 found.append(InstallBehind(ecosystem))
         return found
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         """Upgrades the lock files, installs what they hold, runs the check task, then commits them
         and pushes the trunk; and installs again what's behind a lock file that wasn't upgraded.
@@ -140,7 +143,7 @@ class Lock(Plugin):
             scratch = Path(scratch_dir)
             for name in ecosystems.dry_run_copies(ecosystem):
                 if (repo / name).is_file():
-                    shutil.copy(repo / name, scratch / name)
+                    _ = shutil.copy(repo / name, scratch / name)
             command = ecosystems.dry_run_command(ecosystem, self.own_go_modules, scratch)
             result = _run_tool(repo, ecosystem, command)
             copy = scratch / lock_file
@@ -178,7 +181,7 @@ class Lock(Plugin):
         if not _passes_check(repo, log):
             _restore(repo, changed)
             for ecosystem in upgraded:
-                _install(repo, ecosystem, log)
+                _ = _install(repo, ecosystem, log)
             return False
         done = [
             line
@@ -188,7 +191,7 @@ class Lock(Plugin):
             )
         ]
         # One the upgrade made, such as a go.sum, has to be added before it can be committed.
-        run(repo, "add", "--", *changed)
+        _ = run(repo, "add", "--", *changed)
         body = ["--message", "\n".join(done)] if done else []
         committed = run(repo, "commit", "--quiet", "--message", MESSAGE, *body, "--", *changed)
         if committed.returncode != 0:
@@ -332,6 +335,6 @@ def _restore(repo: Path, files: list[str]) -> None:
     """Puts the files back as HEAD has them, removing any HEAD lacks."""
     for name in files:
         if run(repo, "cat-file", "-e", f"HEAD:{name}").returncode == 0:
-            run(repo, "checkout", "HEAD", "--", name)
+            _ = run(repo, "checkout", "HEAD", "--", name)
         else:
             (repo / name).unlink()

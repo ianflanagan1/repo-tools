@@ -32,7 +32,7 @@ def test_a_setting_left_out_takes_its_default(file):
 def test_the_integration_is_not_a_setting_as_each_repository_sets_its_own(file):
     file.write_text('integration = "direct"\n')
     with pytest.raises(config.ConfigError, match="unknown setting integration"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_the_npm_scope_is_read_from_the_file(file):
@@ -48,31 +48,31 @@ def test_without_an_npm_scope_none_is_set(file):
 def test_an_npm_scope_without_its_at_sign_is_an_error(file):
     file.write_text('[npm]\nscope = "me"\n')
     with pytest.raises(config.ConfigError, match="npm.scope must start with @"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_an_unknown_npm_setting_is_an_error_naming_it(file):
     file.write_text('[npm]\nuser = "me"\n')
     with pytest.raises(config.ConfigError, match="unknown setting npm.user"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_a_file_that_is_not_toml_is_an_error_naming_the_file(file):
     file.write_text("root = \n")
     with pytest.raises(config.ConfigError, match=f"^{file}: "):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_a_setting_of_the_wrong_type_is_an_error_naming_it(file):
     file.write_text("[packagist]\nvendor = 1\n")
     with pytest.raises(config.ConfigError, match="packagist.vendor must be a string"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_an_unknown_setting_is_an_error_naming_it(file):
     file.write_text('rot = "~/code"\n')
     with pytest.raises(config.ConfigError, match="unknown setting rot"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_the_bitbucket_workspace_is_read_from_the_file(file):
@@ -88,7 +88,7 @@ def test_without_a_bitbucket_workspace_none_is_set(file):
 def test_an_unknown_bitbucket_setting_is_an_error_naming_it(file):
     file.write_text('[bitbucket]\nworkspce = "team"\n')
     with pytest.raises(config.ConfigError, match="unknown setting bitbucket.workspce"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_without_a_description_provider_claude_writes_descriptions(file):
@@ -112,13 +112,13 @@ def test_an_unknown_description_provider_is_an_error_naming_the_choices(file):
         config.ConfigError,
         match="description.provider must be one of claude, openai, gemini, mistral, none",
     ):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_an_unknown_description_setting_is_an_error_naming_it(file):
     file.write_text('[description]\nmodel = "claude"\n')
     with pytest.raises(config.ConfigError, match="unknown setting description.model"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_private_emails_are_read_from_the_file_in_lower_case(file):
@@ -134,7 +134,7 @@ def test_without_private_emails_none_are_set(file):
 def test_private_emails_that_are_not_a_list_of_addresses_are_an_error(file):
     file.write_text('[email]\nprivate = "me@example.com"\n')
     with pytest.raises(config.ConfigError, match="email.private must be a list of email"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_repositories_on_bitbucket_are_checked_for_a_private_email_by_default(file):
@@ -150,13 +150,13 @@ def test_checking_repositories_on_bitbucket_for_a_private_email_can_be_turned_of
 def test_check_bitbucket_that_is_not_true_or_false_is_an_error(file):
     file.write_text('[email]\ncheck-bitbucket = "no"\n')
     with pytest.raises(config.ConfigError, match="email.check-bitbucket must be true or false"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_an_unknown_email_setting_is_an_error_naming_it(file):
     file.write_text('[email]\npublic = ["me@example.com"]\n')
     with pytest.raises(config.ConfigError, match="unknown setting email.public"):
-        config.load(file)
+        _ = config.load(file)
 
 
 def test_the_example_config_is_valid_and_names_placeholders():

@@ -11,6 +11,7 @@ excludes, which needs its manifest changed.
 from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 from git_default_branch import default_branch
 
@@ -51,6 +52,7 @@ class Dependants(Plugin):
         self.providers = providers
         """The repository each package of yours here comes from, by its name."""
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         """Each lock file, of the ecosystems chosen, that holds a package of yours at less than
         its latest, when the trunk is checked out here with direct integration."""

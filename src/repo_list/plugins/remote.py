@@ -16,7 +16,7 @@ problem, the publish plugin's.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import assert_never, final
+from typing import assert_never, final, override
 
 from git_default_branch import remote_to_ask
 
@@ -148,6 +148,7 @@ class Remote(Plugin):
     def __init__(self, remote_repo_at: Callable[[str], RemoteRepo | None]) -> None:
         self.remote_repo_at = remote_repo_at
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         place = directory.place
         if place is None:

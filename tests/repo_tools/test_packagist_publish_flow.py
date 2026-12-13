@@ -42,8 +42,8 @@ def services(monkeypatch: pytest.MonkeyPatch) -> Services:
 
 @pytest.fixture
 def package(tmp_path: Path) -> Path:
-    (tmp_path / "composer.json").write_text('{"name": "me/thing"}')
-    subprocess.run(
+    _ = (tmp_path / "composer.json").write_text('{"name": "me/thing"}')
+    _ = subprocess.run(
         ["git", "init", "--quiet", "--initial-branch", "main", str(tmp_path)], check=True
     )
     return tmp_path
@@ -57,7 +57,7 @@ def test_publishing_submits_the_package_and_adds_the_webhook(services, package):
 
 
 def test_publishing_again_has_nothing_to_do(services, package):
-    publish(package)
+    _ = publish(package)
     outcome.reset()
     result = publish(package)
     assert isinstance(result, NothingToDo)
@@ -67,5 +67,5 @@ def test_publishing_again_has_nothing_to_do(services, package):
 def test_a_private_repo_is_refused_before_anything_changes(services, package):
     services.visibility = "private"
     with pytest.raises(Precondition, match="Packagist needs a public repo"):
-        publish(package)
+        _ = publish(package)
     assert services.packages == set()

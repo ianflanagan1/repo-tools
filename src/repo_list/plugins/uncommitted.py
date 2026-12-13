@@ -7,7 +7,7 @@ request nothing is committed on the trunk: it belongs on a branch.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never
+from typing import assert_never, override
 
 from cli_kit.models.agent import Agent, Failed, Finished, TimedOut
 
@@ -36,10 +36,12 @@ class Uncommitted(Plugin):
         """agent: what runs the commit skill, such as Claude Code."""
         self.agent = agent
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         files = len(git(directory.path, "status", "--porcelain").splitlines())
         return [UncommittedFiles(files)] if files else []
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         """Commits all the work with the commit skill, and checks the result. Says whether it all
         went in."""

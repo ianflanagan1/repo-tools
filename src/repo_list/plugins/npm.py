@@ -9,6 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 from cli_kit.outcome import Failure
 
@@ -53,6 +54,7 @@ class Npm(Plugin):
     def __init__(self, scope: str) -> None:
         self.scope = scope
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         """What npm lacks of the repository, if it is a public package of the scope's with an
         origin."""
@@ -70,6 +72,7 @@ class Npm(Plugin):
             return [NotOnNpm()]
         return [NpmBehind(tuple(lacking))] if lacking else []
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         match problems:
             case [NpmFailed()]:

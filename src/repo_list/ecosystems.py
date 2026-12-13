@@ -62,10 +62,10 @@ def add_flags(
     """Adds a flag for each ecosystem, with help(ecosystem) as its help, then --dependencies,
     which chooses them all, with every as its help."""
     for ecosystem in Ecosystem:
-        parser.add_argument(
+        _ = parser.add_argument(
             *flags(ecosystem), dest=ecosystem.value, action="store_true", help=help(ecosystem)
         )
-    parser.add_argument(DEPENDENCIES, action="store_true", help=every)
+    _ = parser.add_argument(DEPENDENCIES, action="store_true", help=every)
 
 
 class EcosystemFlags(argparse.Namespace):
@@ -178,7 +178,7 @@ def providers(
     found: dict[Name, Path] = {}
     for project in projects:
         for name in yours(project, ecosystems, settings, pinned, offering):
-            found.setdefault(name, project)
+            _ = found.setdefault(name, project)
     return found
 
 

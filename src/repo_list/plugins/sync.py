@@ -16,7 +16,7 @@ update.
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never, final
+from typing import assert_never, final, override
 
 from git_default_branch import remote_to_ask
 
@@ -58,6 +58,7 @@ class Sync(Plugin):
     name = "sync"
     stage = Stage.SYNC
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         if directory.place is None or directory.place.integration is None:
             return []
@@ -72,6 +73,7 @@ class Sync(Plugin):
             problems.extend(assess_head(facts.head, integration))
         return problems
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         place = directory.place
         if directory.fetch_failed or place is None or place.integration is None:
@@ -209,7 +211,7 @@ def fast_forward(directory: Directory, branch: str, here: bool, upstream: str, l
 
 def catch_up(directory: Directory, action: CatchUp, log: Log) -> None:
     """Brings the base's commits into HEAD, by rebase or merge."""
-    replay(directory, Rebase(action.base, None) if action.rebase else Merge(action.base), log)
+    _ = replay(directory, Rebase(action.base, None) if action.rebase else Merge(action.base), log)
 
 
 def push(directory: Directory, action: Push, upstream: str, log: Log) -> bool:
@@ -289,7 +291,7 @@ def _on_conflict(directory: Directory, action: Replay, log: Log) -> bool:
     """Handles a rebase or merge stopped at a conflict, and says whether it was finished. For now
     it's undone, leaving HEAD and the files as they were, for you."""
     wording = _wording(action)
-    run(directory.path, wording.command[0], "--abort")
+    _ = run(directory.path, wording.command[0], "--abort")
     log.failed(f"{wording.noun} stopped at a conflict, so it was undone")
     return False
 

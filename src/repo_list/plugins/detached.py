@@ -1,6 +1,7 @@
 """👻 Commits on a detached HEAD, reachable from no branch or remote. Left for you."""
 
 from dataclasses import dataclass
+from typing import override
 
 from repo_list.git import git, run
 from repo_list.plugin import Problem, count
@@ -18,6 +19,7 @@ class DetachedCommits:
 class Detached(Plugin):
     name = "detached"
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         if run(directory.path, "symbolic-ref", "--quiet", "HEAD").returncode == 0:
             return []

@@ -37,8 +37,8 @@ def services(monkeypatch: pytest.MonkeyPatch) -> Packagist:
 
 @pytest.fixture
 def package(tmp_path: Path) -> Path:
-    (tmp_path / "composer.json").write_text('{"name": "me/thing"}')
-    subprocess.run(
+    _ = (tmp_path / "composer.json").write_text('{"name": "me/thing"}')
+    _ = subprocess.run(
         ["git", "init", "--quiet", "--initial-branch", "main", str(tmp_path)], check=True
     )
     return tmp_path
@@ -66,7 +66,7 @@ def test_a_package_packagist_is_up_to_date_on_has_nothing_to_do(services, packag
 def test_an_update_that_does_not_land_in_time_fails_saying_what_is_still_lacking(services, package):
     services.lacking = [["main", "v0.2.0"]]
     with pytest.raises(Failure) as failure:
-        update(package)
+        _ = update(package)
     assert failure.value.message == "Packagist still lacks main, v0.2.0."
     assert failure.value.details == (
         "It may still be queued, or Packagist may have rejected it, such as for an invalid",
@@ -78,7 +78,7 @@ def test_an_update_that_does_not_land_in_time_fails_saying_what_is_still_lacking
 def test_a_package_not_on_packagist_is_refused(services, package):
     services.lacking = [None]
     with pytest.raises(Precondition, match="me/thing isn't on Packagist") as problem:
-        update(package)
+        _ = update(package)
     assert problem.value.details == ("Run `packagist publish` first.",)
     assert services.updates == []
 
@@ -86,9 +86,9 @@ def test_a_package_not_on_packagist_is_refused(services, package):
 def test_a_package_without_an_origin_is_refused(services, package, monkeypatch):
     monkeypatch.setattr(clone, "origin_url", lambda directory: None)
     with pytest.raises(Precondition, match="No origin remote"):
-        update(package)
+        _ = update(package)
 
 
 def test_a_missing_directory_is_refused(services, tmp_path):
     with pytest.raises(Precondition, match="No such directory"):
-        update(tmp_path / "missing")
+        _ = update(tmp_path / "missing")

@@ -46,26 +46,26 @@ def test_fixes_run_stage_by_stage_whatever_order_the_plugins_are_in(plugin, call
         plugin("push", stage=Stage.SYNC, finds=("p",)),
         plugin("commit", stage=Stage.COMMIT, finds=("c",)),
     ]
-    run(surveyed(*plugins), *plugins)
+    _ = run(surveyed(*plugins), *plugins)
     assert fixes(calls) == ["fix commit: c", "fix push: p", "fix tell: t"]
 
 
 def test_a_plugin_is_given_what_its_own_check_found(plugin, calls):
     a = plugin("a", stage=Stage.COMMIT, finds=("one", "two"))
     b = plugin("b", stage=Stage.COMMIT, finds=("three",))
-    run(surveyed(a, b), a, b)
+    _ = run(surveyed(a, b), a, b)
     assert fixes(calls) == ["fix a: one, two", "fix b: three"]
 
 
 def test_a_plugin_that_found_nothing_is_not_fixed(plugin, calls):
     a = plugin("a", stage=Stage.COMMIT)
-    run(surveyed(a), a)
+    _ = run(surveyed(a), a)
     assert fixes(calls) == []
 
 
 def test_a_plugin_without_a_stage_only_checks(plugin, calls):
     a = plugin("a", finds=("x",))
-    run(surveyed(a), a)
+    _ = run(surveyed(a), a)
     assert fixes(calls) == []
 
 
@@ -73,7 +73,7 @@ def test_a_failed_fix_stops_the_directory_there(plugin, calls):
     commit = plugin("commit", stage=Stage.COMMIT, finds=("c",))
     push = plugin("push", stage=Stage.SYNC, finds=("p",))
     commit.fails = True
-    run(surveyed(commit, push), commit, push)
+    _ = run(surveyed(commit, push), commit, push)
     assert fixes(calls) == ["fix commit: c"]
 
 
@@ -83,7 +83,7 @@ def test_once_a_fix_has_run_each_later_plugin_checks_again_before_its_fix(plugin
     directory = surveyed(commit, push)
     commit.then = lambda: setattr(push, "finds", ("new commits",))
     calls.clear()
-    run(directory, commit, push)
+    _ = run(directory, commit, push)
     assert calls == ["fix commit: work", "check push", "fix push: new commits"]
 
 
@@ -92,7 +92,7 @@ def test_until_a_fix_has_run_nothing_is_checked_again(plugin, calls):
     tell = plugin("tell", stage=Stage.AFTER_PUSH, finds=("t",))
     directory = surveyed(commit, tell)
     calls.clear()
-    run(directory, commit, tell)
+    _ = run(directory, commit, tell)
     assert calls == ["fix tell: t"]
 
 
@@ -100,7 +100,7 @@ def test_a_directory_git_could_not_read_is_not_fixed(plugin, calls):
     a = plugin("a", stage=Stage.COMMIT, finds=("x",))
     b = plugin("b", stage=Stage.SYNC)
     b.git_fails = True
-    run(surveyed(a, b), a, b)
+    _ = run(surveyed(a, b), a, b)
     assert fixes(calls) == []
 
 
@@ -110,6 +110,6 @@ def test_git_failing_to_read_the_directory_after_a_fix_stops_the_directory_there
     tell = plugin("tell", stage=Stage.AFTER_PUSH, finds=("t",))
     directory = surveyed(commit, push, tell)
     push.git_fails = True
-    run(directory, commit, push, tell)
+    _ = run(directory, commit, push, tell)
     assert fixes(calls) == ["fix commit: c"]
     assert [p.describe() for p in directory.problems] == ["💥 git failed"]

@@ -27,7 +27,7 @@ def test_the_session_running_the_command_itself_is_not_counted():
 def write(git_dir: Path, name: str, state: object) -> None:
     directory = git_dir / "claude-sessions"
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / f"{name}.json").write_text(json.dumps(state))
+    _ = (directory / f"{name}.json").write_text(json.dumps(state))
 
 
 def test_the_sessions_are_read_from_their_files_in_the_git_directory(tmp_path: Path):
@@ -43,7 +43,7 @@ def test_a_file_without_a_pid_counts_as_running(tmp_path: Path):
 
 def test_a_file_that_is_not_a_session_is_skipped(tmp_path: Path):
     write(tmp_path, "bad", ["not", "a", "session"])
-    (tmp_path / "claude-sessions" / "garbled.json").write_text("{")
+    _ = (tmp_path / "claude-sessions" / "garbled.json").write_text("{")
     assert sessions(tmp_path) == []
 
 

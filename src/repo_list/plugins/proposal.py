@@ -9,7 +9,7 @@ left alone.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import assert_never, final
+from typing import assert_never, final, override
 
 from repo_list import git_hosts
 from repo_list.git import git
@@ -46,6 +46,7 @@ class Proposal(Plugin):
     def __init__(self, remote_repo_at: Callable[[str], RemoteRepo | None]) -> None:
         self.remote_repo_at = remote_repo_at
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         target = _target(directory, self.remote_repo_at)
         if target is None:
@@ -61,6 +62,7 @@ class Proposal(Plugin):
             case _ as answer:
                 assert_never(answer)
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         target = _target(directory, self.remote_repo_at)
         if target is None:

@@ -173,9 +173,9 @@ def test_a_python_project_other_repositories_read_from_a_path_is_no_dependency(p
 def settings_making_origin(projects, repo: Path, visibility: str) -> None:
     """Commits and pushes settings that make origin visibility, and gives origin a GitHub URL,
     which git config sends to its bare repository."""
-    (repo / ".config" / "ianf-repo-tools.toml").write_text(
-        f'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "github"\n'
-        f'visibility = "{visibility}"\n'
+    _ = (repo / ".config" / "ianf-repo-tools.toml").write_text(
+        'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "github"\n'
+        + f'visibility = "{visibility}"\n'
     )
     projects.git("-C", repo, "commit", "--quiet", "--all", "--message", "Settings")
     projects.git("-C", repo, "push", "--quiet")
@@ -197,7 +197,7 @@ def test_origin_seen_by_others_than_its_settings_say_is_reported(projects, run, 
     remote_repo(Visibility.PUBLIC)
     assert run("--fetch").listing == [
         "🏠 🐙 🔒 a  main  ✘ 🧭 origin is public, though .config/ianf-repo-tools.toml makes it"
-        " private"
+        + " private"
     ]
 
 
@@ -233,5 +233,5 @@ def test_origin_its_settings_say_nothing_of_shows_who_its_git_host_says_can_see_
     remote_repo(Visibility.PUBLIC)
     assert run("--fetch").listing == [
         "🏠 🐙 🌐 a  main  ✘ 🔧 .config/ianf-repo-tools.toml doesn't set"
-        " remotes.origin.git-host or remotes.origin.visibility"
+        + " remotes.origin.git-host or remotes.origin.visibility"
     ]

@@ -74,12 +74,12 @@ class _Arguments(ecosystems.EcosystemFlags):
 
 def main(argv: list[str] | None = None) -> int:
     parser = cli.ArgumentParser("repo-list", __doc__, add_help=True)
-    parser.add_argument(
+    _ = parser.add_argument(
         "path",
         nargs="?",
         help="a repository, or a directory to search (default: root in config.toml, or ~/projects)",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "-f",
         "--fetch",
         action="store_true",
@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
         lambda e: f"check {ecosystems.packages_of(e)} is released, published and upgraded",
         "check every kind of dependency, as each flag above does",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "-a",
         "--all",
         action="store_true",

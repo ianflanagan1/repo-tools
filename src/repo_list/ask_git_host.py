@@ -52,7 +52,7 @@ def _choices(integration: Integration | None) -> list[tuple[str, Origin | None]]
     git_host_choices: list[tuple[str, Origin | None]] = [
         (
             f"{git_host:<10} {git_host_icon(f'https://{git_hosts.domain(git_host)}/')}"
-            f" {git_hosts.title(git_host)}",
+            + f" {git_hosts.title(git_host)}",
             git_host,
         )
         for git_host in GitHost

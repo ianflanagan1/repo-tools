@@ -141,7 +141,7 @@ class Fakes:
         self.npm_state = tmp_path / "npm.json"
         self.monkeypatch = monkeypatch
         for url in GIT_HOST_URLS.values():
-            subprocess.run(
+            _ = subprocess.run(
                 ["git", "config", "--global", "--add", f"url.{self.remote}.insteadOf", url],
                 check=True,
             )
@@ -155,7 +155,7 @@ class Fakes:
         self.packagist(PACKAGIST)
         self.npmjs(NPMJS)
         self.tools = self.dir / "tools.py"
-        self.tools.write_text(TOOLS)
+        _ = self.tools.write_text(TOOLS)
         self.devbox_also("")
 
     def claude(self, action: str) -> None:
@@ -193,15 +193,15 @@ class Fakes:
     def _script(self, name: str, action: str) -> Path:
         script = self.dir / name
         log = self.dir / f"{name}.log"
-        script.write_text(
+        _ = script.write_text(
             "#!/bin/sh\n"
-            f"REMOTE='{self.remote}'\n"
-            f"GIT_HOST_URL='{GIT_HOST_URLS.get(name, '')}'\n"
-            f"export PACKAGIST_STATE='{self.packagist_state}'\n"
-            f"export NPM_STATE='{self.npm_state}'\n"
-            f"python3 -c 'import json, os, sys; print(json.dumps([os.getcwd(), *sys.argv[1:]]))'"
-            f' "$@" >> "{log}"\n'
-            f"{action}\n"
+            + f"REMOTE='{self.remote}'\n"
+            + f"GIT_HOST_URL='{GIT_HOST_URLS.get(name, '')}'\n"
+            + f"export PACKAGIST_STATE='{self.packagist_state}'\n"
+            + f"export NPM_STATE='{self.npm_state}'\n"
+            + "python3 -c 'import json, os, sys; print(json.dumps([os.getcwd(), *sys.argv[1:]]))'"
+            + f' "$@" >> "{log}"\n'
+            + f"{action}\n"
         )
         script.chmod(0o755)
         return script
@@ -212,10 +212,10 @@ def fakes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, projects) -> Fakes:
     """The fakes, and a commit skill in HOME whose references are a symlink to elsewhere."""
     shared = tmp_path / "skills-repo" / "shared" / "references"
     shared.mkdir(parents=True)
-    (shared / "guide.md").write_text("guide\n")
+    _ = (shared / "guide.md").write_text("guide\n")
     skill = Path.home() / ".claude" / "skills" / "ianf-commit"
     skill.mkdir(parents=True)
-    (skill / "SKILL.md").write_text("---\nname: ianf-commit\n---\n")
+    _ = (skill / "SKILL.md").write_text("---\nname: ianf-commit\n---\n")
     (skill / "references").symlink_to(shared)
     return Fakes(tmp_path, monkeypatch)
 
@@ -366,7 +366,7 @@ def test_a_commit_run_that_rewrites_earlier_commits_fails_and_pushes_nothing(
 
 def test_work_on_a_detached_head_is_committed_there(projects, fakes, repo_fix):
     a = projects.pushed_repo("a")
-    git(a, "checkout", "--quiet", "--detach")
+    _ = git(a, "checkout", "--quiet", "--detach")
     (a / "g").write_text("new\n")
     result = repo_fix()
     assert subjects(a) == ["init", "Fake commit"]
@@ -396,7 +396,7 @@ def test_with_pr_integration_work_on_the_trunk_is_not_committed_as_it_belongs_on
 def test_with_pr_integration_work_on_a_branch_is_committed_and_pushed(projects, fakes, repo_fix):
     projects.integration("pr-merge")
     a = projects.pushed_repo("a")
-    git(a, "checkout", "--quiet", "-b", "feature")
+    _ = git(a, "checkout", "--quiet", "-b", "feature")
     (a / "g").write_text("new\n")
     result = repo_fix()
     assert result.progress[-1] == "  ✔ Pushed feature to origin, now its upstream"
@@ -436,7 +436,7 @@ def test_unpushed_commits_are_pushed_to_the_branch_upstream(projects, repo_fix):
 def refusing_pushes(origin: Path) -> None:
     """Makes the bare repository at origin refuse every push, as a host might."""
     hook = origin / "hooks" / "pre-receive"
-    hook.write_text("#!/bin/sh\necho 'Refused.' >&2\nexit 1\n")
+    _ = hook.write_text("#!/bin/sh\necho 'Refused.' >&2\nexit 1\n")
     hook.chmod(0o755)
 
 
@@ -458,7 +458,7 @@ def test_with_pr_integration_a_branch_without_an_upstream_is_pushed_to_the_only_
 ):
     projects.integration("pr-merge")
     a = projects.pushed_repo("a")
-    git(a, "checkout", "--quiet", "-b", "feature")
+    _ = git(a, "checkout", "--quiet", "-b", "feature")
     projects.commit(a, "feature work")
     result = repo_fix()
     assert result.progress == ["a", "  ✔ Pushed feature to origin, now its upstream"]
@@ -470,8 +470,8 @@ def test_a_branch_without_an_upstream_is_not_pushed_when_there_are_several_remot
 ):
     projects.integration("pr-merge")
     a = projects.pushed_repo("a")
-    git(a, "remote", "add", "second", str(projects.origin(a)))
-    git(a, "checkout", "--quiet", "-b", "feature")
+    _ = git(a, "remote", "add", "second", str(projects.origin(a)))
+    _ = git(a, "checkout", "--quiet", "-b", "feature")
     projects.commit(a, "feature work")
     result = repo_fix()
     assert result.progress == [
@@ -484,7 +484,7 @@ def test_branches_behind_their_upstream_are_fast_forwarded_whether_checked_out_o
     projects, repo_fix
 ):
     a = projects.pushed_repo("a")
-    git(a, "branch", "--track", "other", "origin/main")
+    _ = git(a, "branch", "--track", "other", "origin/main")
     projects.push_from_elsewhere(a)
     result = repo_fix()
     assert result.progress == [
@@ -502,8 +502,8 @@ def test_with_direct_integration_a_trunk_that_has_diverged_from_its_upstream_is_
     a = projects.pushed_repo("a")
     projects.push_from_elsewhere(a)
     (a / "g").write_text("local\n")
-    git(a, "add", "g")
-    git(a, "commit", "--quiet", "--message", "local")
+    _ = git(a, "add", "g")
+    _ = git(a, "commit", "--quiet", "--message", "local")
     result = repo_fix()
     assert result.progress == [
         "a",
@@ -550,7 +550,7 @@ def test_a_rejected_push_is_reported_with_git_error(projects, repo_fix):
 def test_a_repository_whose_fetch_fails_is_neither_pushed_nor_pulled(projects, repo_fix):
     a = projects.pushed_repo("a")
     projects.commit(a, "local")
-    git(a, "remote", "set-url", "origin", str(projects.remotes / "missing.git"))
+    _ = git(a, "remote", "set-url", "origin", str(projects.remotes / "missing.git"))
     result = repo_fix()
     assert result.progress == []
     assert result.listing == ["🏠 ❔    a  main  ✘ 📤 1 unpushed on main  📡 fetch failed"]
@@ -639,7 +639,7 @@ def test_private_emails_on_a_branch_not_checked_out_are_left_and_nothing_is_push
     assert result.progress == [
         "a",
         "  ✘ Not pushing: feature has commits showing a private email; check it out and run"
-        " repo-fix there",
+        + " repo-fix there",
     ]
     assert subjects(projects.origin(a)) == ["init"]
 
@@ -659,7 +659,7 @@ def test_private_emails_among_merges_are_left_and_nothing_is_pushed(projects, re
     assert result.progress == [
         "a",
         "  ✘ Not pushing: main has commits showing a private email among merges; rewrite them"
-        " yourself",
+        + " yourself",
     ]
     assert subjects(projects.origin(a)) == ["init"]
 
@@ -711,8 +711,8 @@ def test_the_trunk_is_updated_before_a_worktree_is_rebased_onto_it(projects, fak
     a = projects.pushed_repo("a")
     wt = projects.worktree(a, "0-wt", "--detach")
     (wt / "g").write_text("wt work\n")
-    git(wt, "add", "g")
-    git(wt, "commit", "--quiet", "--message", "wt work")
+    _ = git(wt, "add", "g")
+    _ = git(wt, "commit", "--quiet", "--message", "wt work")
     projects.push_from_elsewhere(a)
     result = repo_fix()
     assert result.progress == [
@@ -738,7 +738,7 @@ def test_a_worktree_is_not_caught_up_with_a_trunk_that_failed_to_update(projects
     a = projects.pushed_repo("a")
     projects.commit(a, "two")
     wt = projects.root / "a-wt"
-    git(a, "worktree", "add", "--quiet", "--detach", str(wt), "main~1")
+    _ = git(a, "worktree", "add", "--quiet", "--detach", str(wt), "main~1")
     projects.push_from_elsewhere(a)
     result = repo_fix()
     assert result.progress == [
@@ -755,7 +755,7 @@ def test_a_worktree_whose_catching_up_conflicts_is_left_as_it_was(projects, fake
     wt = projects.worktree(a, "a-wt", "-b", "feature")
     projects.commit(wt, "feature work")
     projects.commit(a, "more")
-    git(a, "push", "--quiet")
+    _ = git(a, "push", "--quiet")
     result = repo_fix()
     assert result.progress == [
         "a-wt",
@@ -769,8 +769,8 @@ def test_a_rebase_that_fails_without_a_conflict_is_reported_as_failing(projects,
     a = projects.pushed_repo("a")
     projects.push_from_elsewhere(a)
     (a / "g").write_text("local\n")
-    git(a, "add", "g")
-    git(a, "commit", "--quiet", "--message", "local")
+    _ = git(a, "add", "g")
+    _ = git(a, "commit", "--quiet", "--message", "local")
     hook = a / ".git" / "hooks" / "pre-rebase"
     hook.write_text("#!/bin/sh\necho refused by the hook >&2\nexit 1\n")
     hook.chmod(0o755)
@@ -788,11 +788,11 @@ def test_with_pr_rebase_integration_a_branch_is_rebased_on_the_remote_trunk_and_
 ):
     projects.integration("pr-rebase")
     a = projects.pushed_repo("a")
-    git(a, "checkout", "--quiet", "-b", "feature")
+    _ = git(a, "checkout", "--quiet", "-b", "feature")
     (a / "g").write_text("feature work\n")
-    git(a, "add", "g")
-    git(a, "commit", "--quiet", "--message", "feature work")
-    git(a, "push", "--quiet", "--set-upstream", "origin", "feature")
+    _ = git(a, "add", "g")
+    _ = git(a, "commit", "--quiet", "--message", "feature work")
+    _ = git(a, "push", "--quiet", "--set-upstream", "origin", "feature")
     projects.push_from_elsewhere(a)
     result = repo_fix()
     assert result.progress == [
@@ -809,11 +809,11 @@ def test_with_pr_merge_integration_the_remote_trunk_is_merged_into_a_branch_and_
 ):
     projects.integration("pr-merge")
     a = projects.pushed_repo("a")
-    git(a, "checkout", "--quiet", "-b", "feature")
+    _ = git(a, "checkout", "--quiet", "-b", "feature")
     (a / "g").write_text("feature work\n")
-    git(a, "add", "g")
-    git(a, "commit", "--quiet", "--message", "feature work")
-    git(a, "push", "--quiet", "--set-upstream", "origin", "feature")
+    _ = git(a, "add", "g")
+    _ = git(a, "commit", "--quiet", "--message", "feature work")
+    _ = git(a, "push", "--quiet", "--set-upstream", "origin", "feature")
     projects.push_from_elsewhere(a)
     result = repo_fix()
     assert result.progress == [
@@ -1079,7 +1079,7 @@ def test_with_no_visibility_chosen_the_repository_is_left_unpublished_and_asked_
     assert result.progress == [
         "a",
         "  ✘ Not published: choose who can see it when asked, or set it in"
-        " .config/ianf-repo-tools.toml",
+        + " .config/ianf-repo-tools.toml",
     ]
     assert fakes.calls("github") == []
     repo_fix()
@@ -1097,7 +1097,7 @@ def test_with_no_git_host_chosen_the_repository_is_left_unpublished_and_asked_ag
     assert result.progress == [
         "a",
         "  ✘ Not published: choose a git host when asked, or set one in"
-        " .config/ianf-repo-tools.toml",
+        + " .config/ianf-repo-tools.toml",
     ]
     assert result.listing == ["🏠 🔌    a  main  ✘ 🔌 no remote"]
     assert fakes.calls("github") == fakes.calls("bitbucket") == []
@@ -1129,8 +1129,8 @@ def published_on_github(projects, monkeypatch, repo: Path, seen: Visibility) -> 
     """Points origin at a GitHub URL, which git config sends to its bare repository, and makes
     GitHub say seen can see it."""
     url = "git@github.com:me/a.git"
-    git(repo, "config", f"url.{projects.origin(repo)}.insteadOf", url)
-    git(repo, "remote", "set-url", "origin", url)
+    _ = git(repo, "config", f"url.{projects.origin(repo)}.insteadOf", url)
+    _ = git(repo, "remote", "set-url", "origin", url)
     monkeypatch.setattr(remote_repos, "for_remote", lambda url: SeenBy(seen))
 
 
@@ -1165,7 +1165,7 @@ def test_a_published_repository_whose_visibility_is_skipped_is_left_unset(
     assert "remotes" not in (a / SETTINGS).read_text()
     assert result.listing == [
         "🏠 🐙 🌐 a  main  ✘ 🔧 .config/ianf-repo-tools.toml doesn't set"
-        " remotes.origin.git-host or remotes.origin.visibility"
+        + " remotes.origin.git-host or remotes.origin.visibility"
     ]
 
 
@@ -1176,8 +1176,8 @@ def test_a_published_repository_naming_its_git_host_is_asked_only_who_can_see_it
     (a / SETTINGS).write_text(
         'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "github"\n'
     )
-    git(a, "commit", "--quiet", "--all", "--message", "Settings")
-    git(a, "push", "--quiet")
+    _ = git(a, "commit", "--quiet", "--all", "--message", "Settings")
+    _ = git(a, "push", "--quiet")
     published_on_github(projects, monkeypatch, a, Visibility.PUBLIC)
     terminal.answer("public")
     result = repo_fix()
@@ -1202,10 +1202,10 @@ def test_with_pr_integration_other_branches_are_pushed_once_the_repository_is_pu
 ):
     projects.integration("pr-merge")
     a = projects.local_repo("a")
-    git(a, "branch", "feature")
-    git(a, "checkout", "--quiet", "feature")
+    _ = git(a, "branch", "feature")
+    _ = git(a, "checkout", "--quiet", "feature")
     projects.commit(a, "feature work")
-    git(a, "checkout", "--quiet", "main")
+    _ = git(a, "checkout", "--quiet", "main")
     result = repo_fix()
     assert result.progress[-1] == "  ✔ Pushed feature to origin, now its upstream"
     assert result.summary == "✔ All 1 clean"
@@ -1396,17 +1396,17 @@ def locking(projects, repo: Path, **sources: Path) -> None:
     reads it, committed and pushed."""
     at = {name: git(origin, "rev-parse", "--short", "HEAD") for name, origin in sources.items()}
     lock_file = {"sources": {name: str(origin) for name, origin in sources.items()}, "at": at}
-    (repo / "uv.lock").write_text(json.dumps(lock_file))
-    (repo / "devbox.json").write_text("{}\n")
-    git(repo, "add", "uv.lock", "devbox.json")
-    git(repo, "commit", "--quiet", "--message", "Lock")
-    git(repo, "push", "--quiet")
+    _ = (repo / "uv.lock").write_text(json.dumps(lock_file))
+    _ = (repo / "devbox.json").write_text("{}\n")
+    _ = git(repo, "add", "uv.lock", "devbox.json")
+    _ = git(repo, "commit", "--quiet", "--message", "Lock")
+    _ = git(repo, "push", "--quiet")
 
 
 def upgradable_uv_lock(projects) -> Path:
     """A pushed repository whose uv.lock locks a source that has a commit since."""
     a = projects.pushed_repo("a")
-    source(projects, "dep")
+    _ = source(projects, "dep")
     locking(projects, a, dep=projects.remotes / "dep.git")
     release(projects, "dep")
     return a
@@ -1449,7 +1449,7 @@ def test_a_lock_upgrade_whose_push_fails_is_reported_and_kept_to_push_next_time(
 
 def test_a_uv_lock_that_cannot_be_upgraded_is_left_alone(projects, fakes, repo_fix):
     a = projects.pushed_repo("a")
-    source(projects, "dep")
+    _ = source(projects, "dep")
     locking(projects, a, dep=projects.remotes / "dep.git")
     result = repo_fix()
     assert (result.progress, result.summary) == ([], "✔ All 1 clean")
@@ -1461,7 +1461,7 @@ def test_a_uv_lock_that_can_be_upgraded_is_reported_by_how_many_upgrades(project
     locking(projects, a)
     fakes.devbox(
         """case "$*" in *--dry-run*) printf 'Update one a -> b\\nAdd two v1\\n' >&2 ;; """
-        """*) echo 'error: no network' >&2; exit 2 ;; esac"""
+        + """*) echo 'error: no network' >&2; exit 2 ;; esac"""
     )
     assert any("📌 2 upgrades for uv.lock" in line for line in repo_fix().listing)
 
@@ -1477,7 +1477,7 @@ def test_only_the_trunk_has_its_lock_files_upgraded_not_other_worktrees(projects
 
 def test_with_pr_integration_no_lock_file_is_upgraded(projects, fakes, repo_fix):
     projects.integration("pr-rebase")
-    upgradable_uv_lock(projects)
+    _ = upgradable_uv_lock(projects)
     result = repo_fix()
     assert (result.progress, fakes.calls("devbox")) == ([], [])
 
@@ -1489,7 +1489,7 @@ def test_a_failed_upgrade_is_reported_with_what_the_tool_said_and_nothing_is_com
     locking(projects, a)
     fakes.devbox(
         """case "$*" in *--dry-run*) echo 'Update dep a -> b' >&2 ;; """
-        """*) echo 'error: no network' >&2; exit 2 ;; esac"""
+        + """*) echo 'error: no network' >&2; exit 2 ;; esac"""
     )
     result = repo_fix()
     assert result.progress == [
@@ -1518,7 +1518,7 @@ def test_a_lock_file_whose_check_fails_is_reported_with_the_tool_s_reason_not_de
     locking(projects, a)
     fakes.devbox(
         """echo 'error: no network' >&2; """
-        """echo 'Error: error running script "uv" in Devbox: exit status 2' >&2; exit 1"""
+        + """echo 'Error: error running script "uv" in Devbox: exit status 2' >&2; exit 1"""
     )
     result = repo_fix()
     assert any(
@@ -1529,9 +1529,9 @@ def test_a_lock_file_whose_check_fails_is_reported_with_the_tool_s_reason_not_de
 def test_a_lock_file_without_a_devbox_to_run_its_tool_in_is_reported(projects, fakes, repo_fix):
     a = projects.pushed_repo("a")
     locking(projects, a)
-    git(a, "rm", "--quiet", "devbox.json")
-    git(a, "commit", "--quiet", "--message", "No devbox")
-    git(a, "push", "--quiet")
+    _ = git(a, "rm", "--quiet", "devbox.json")
+    _ = git(a, "commit", "--quiet", "--message", "No devbox")
+    _ = git(a, "push", "--quiet")
     result = repo_fix()
     assert (result.progress, fakes.calls("devbox")) == ([], [])
     assert any("📌 no devbox.json to run uv in" in line for line in result.listing)
@@ -1596,9 +1596,9 @@ def composer_app(projects, name: str, **locked: str) -> Path:
     packages = [{"name": package, "version": at} for package, at in locked.items()]
     (repo / "composer.lock").write_text(json.dumps({"packages": packages}))
     (repo / "devbox.json").write_text("{}\n")
-    git(repo, "add", "--all")
-    git(repo, "commit", "--quiet", "--message", "Require")
-    git(repo, "push", "--quiet")
+    _ = git(repo, "add", "--all")
+    _ = git(repo, "commit", "--quiet", "--message", "Require")
+    _ = git(repo, "push", "--quiet")
     return repo
 
 
@@ -1631,9 +1631,9 @@ def npm_app(projects, name: str, **locked: str) -> Path:
     )
     (repo / ".gitignore").write_text("node_modules/\n")
     (repo / "devbox.json").write_text("{}\n")
-    git(repo, "add", "--all")
-    git(repo, "commit", "--quiet", "--message", "Require")
-    git(repo, "push", "--quiet")
+    _ = git(repo, "add", "--all")
+    _ = git(repo, "commit", "--quiet", "--message", "Require")
+    _ = git(repo, "push", "--quiet")
     return repo
 
 
@@ -1672,22 +1672,22 @@ def go_module(projects, name: str, go_mod: str) -> Path:
     repo = projects.pushed_repo(name)
     (repo / "go.mod").write_text(f"module github.com/me/{name}\n\ngo 1.27\n{go_mod}")
     (repo / "devbox.json").write_text("{}\n")
-    git(repo, "add", "--all")
-    git(repo, "commit", "--quiet", "--message", "go.mod")
-    git(repo, "push", "--quiet")
+    _ = git(repo, "add", "--all")
+    _ = git(repo, "commit", "--quiet", "--message", "go.mod")
+    _ = git(repo, "push", "--quiet")
     return repo
 
 
 def test_a_go_upgrade_commits_go_mod_and_a_new_go_sum_and_asks_for_your_modules_directly(
     projects, fakes, repo_fix
 ):
-    go_module(projects, "kit", "")
+    _ = go_module(projects, "kit", "")
     app = go_module(projects, "app", "\nrequire golang.org/x/text v1.0.0\n")
     result = repo_fix()
     assert result.progress[:4] == [
         "app",
         "  … Running `env GOWORK=off GONOPROXY=github.com/me/app,github.com/me/kit"
-        " go get -u -t ./...`",
+        + " go get -u -t ./...`",
         "  … Running `go mod download`",
         "  ✔ Installed go.mod",
     ]
@@ -1702,11 +1702,11 @@ def test_a_go_upgrade_commits_go_mod_and_a_new_go_sum_and_asks_for_your_modules_
 
 def test_go_mod_is_neither_checked_nor_upgraded_in_a_go_workspace(projects, fakes, repo_fix):
     app = go_module(projects, "app", "\nrequire golang.org/x/text v1.0.0\n")
-    (app / ".gitignore").write_text("go.work\n")
-    git(app, "add", ".gitignore")
-    git(app, "commit", "--quiet", "--message", "Ignore go.work")
-    git(app, "push", "--quiet")
-    (app.parent / "shared.go.work").write_text("go 1.27\n")
+    _ = (app / ".gitignore").write_text("go.work\n")
+    _ = git(app, "add", ".gitignore")
+    _ = git(app, "commit", "--quiet", "--message", "Ignore go.work")
+    _ = git(app, "push", "--quiet")
+    _ = (app.parent / "shared.go.work").write_text("go 1.27\n")
     (app / "go.work").symlink_to("../shared.go.work")
     result = repo_fix()
     assert not any("go get" in command for command in fakes.commands())
@@ -1716,10 +1716,12 @@ def test_go_mod_is_neither_checked_nor_upgraded_in_a_go_workspace(projects, fake
 
 def test_lock_files_of_several_ecosystems_are_upgraded_in_one_commit(projects, fakes, repo_fix):
     app = composer_app(projects, "app", **{"psr/log": "1.0.0"})
-    (app / "go.mod").write_text("module github.com/me/app\n\nrequire golang.org/x/text v1.0.0\n")
-    git(app, "add", "go.mod")
-    git(app, "commit", "--quiet", "--message", "go.mod")
-    git(app, "push", "--quiet")
+    _ = (app / "go.mod").write_text(
+        "module github.com/me/app\n\nrequire golang.org/x/text v1.0.0\n"
+    )
+    _ = git(app, "add", "go.mod")
+    _ = git(app, "commit", "--quiet", "--message", "go.mod")
+    _ = git(app, "push", "--quiet")
     repo_fix()
     assert git(app, "show", "--name-only", "--format=", "HEAD").splitlines() == [
         "composer.lock",
@@ -1734,7 +1736,7 @@ CHECK_TASK = """*"task --list-all"*) echo '{"tasks": [{"name": "check"}]}' ;;"""
 def test_an_upgrade_is_committed_only_once_the_project_s_check_task_passes(
     projects, fakes, repo_fix
 ):
-    upgradable_uv_lock(projects)
+    _ = upgradable_uv_lock(projects)
     fakes.devbox_also(CHECK_TASK)
     result = repo_fix()
     assert result.progress[2:5] == [
@@ -1785,7 +1787,9 @@ def install_npm(repo: Path, **installed: str) -> None:
     version."""
     packages = {f"node_modules/{p}": {"version": v} for p, v in installed.items()}
     (repo / "node_modules").mkdir(exist_ok=True)
-    (repo / "node_modules" / ".package-lock.json").write_text(json.dumps({"packages": packages}))
+    _ = (repo / "node_modules" / ".package-lock.json").write_text(
+        json.dumps({"packages": packages})
+    )
 
 
 def test_dependencies_installed_behind_the_lock_file_are_installed_again_in_any_worktree(
@@ -1807,7 +1811,7 @@ def test_dependencies_installed_behind_the_lock_file_are_installed_again_in_any_
 
 def test_dependencies_never_installed_are_left_so(projects, fakes, repo_fix):
     projects.integration("pr-rebase")
-    npm_app(projects, "app", ms="1.0.0")
+    _ = npm_app(projects, "app", ms="1.0.0")
     result = repo_fix()
     assert (result.progress, fakes.calls("devbox")) == ([], [])
 
@@ -1818,12 +1822,12 @@ def test_a_fast_forward_that_brings_in_a_lock_file_changed_elsewhere_installs_it
     app = npm_app(projects, "app", ms="1.0.1")
     install_npm(app, ms="1.0.1")
     elsewhere = projects.remotes.parent / "elsewhere"
-    git(projects.root, "clone", "--quiet", str(projects.origin(app)), str(elsewhere))
+    _ = git(projects.root, "clone", "--quiet", str(projects.origin(app)), str(elsewhere))
     lock_file = json.loads((elsewhere / "package-lock.json").read_text())
     lock_file["packages"]["node_modules/ms"]["version"] = "1.0.2"
     (elsewhere / "package-lock.json").write_text(json.dumps(lock_file))
-    git(elsewhere, "commit", "--quiet", "--all", "--message", "Upgrade ms")
-    git(elsewhere, "push", "--quiet")
+    _ = git(elsewhere, "commit", "--quiet", "--all", "--message", "Upgrade ms")
+    _ = git(elsewhere, "push", "--quiet")
     result = repo_fix()
     assert result.progress[1:] == [
         result.progress[1],
@@ -1854,9 +1858,9 @@ def test_uv_is_asked_whether_what_it_installed_is_behind_the_lock_file(projects,
     a = projects.pushed_repo("a")
     locking(projects, a)
     (a / ".gitignore").write_text(".venv/\n")
-    git(a, "add", ".gitignore")
-    git(a, "commit", "--quiet", "--message", "Ignore")
-    git(a, "push", "--quiet")
+    _ = git(a, "add", ".gitignore")
+    _ = git(a, "commit", "--quiet", "--message", "Ignore")
+    _ = git(a, "push", "--quiet")
     (a / ".venv").mkdir()
     fakes.devbox_also("""*"sync --frozen --check"*) exit 1 ;;""")
     result = repo_fix()
@@ -1907,8 +1911,8 @@ def test_commits_that_change_lock_files_alone_are_not_released(
     a = projects.package("a")
     packagist.has("me/a")
     (a / "composer.lock").write_text("{}\n")
-    git(a, "add", "composer.lock")
-    git(a, "commit", "--quiet", "--message", "Lock")
+    _ = git(a, "add", "composer.lock")
+    _ = git(a, "commit", "--quiet", "--message", "Lock")
     result = repo_fix("--packagist")
     assert result.progress == ["a", "  ✔ Pushed main to origin"]
     assert fakes.calls("github") == []
@@ -1942,7 +1946,7 @@ def test_a_package_new_to_npm_is_released_before_it_is_published_there(projects,
 
 
 def test_without_a_package_flag_nothing_is_released(projects, packagist, fakes, repo_fix):
-    released_package(projects, packagist, "a")
+    _ = released_package(projects, packagist, "a")
     result = repo_fix()
     assert result.progress == ["a", "  ✔ Pushed main to origin"]
     assert fakes.calls("github") == []
@@ -1960,7 +1964,7 @@ def test_with_pr_integration_nothing_is_released(projects, packagist, fakes, rep
 def test_a_failed_release_is_reported_with_what_it_said_and_the_registry_is_not_told(
     projects, packagist, fakes, repo_fix
 ):
-    released_package(projects, packagist, "a")
+    _ = released_package(projects, packagist, "a")
     packagist.has("me/a", lacking=["main"])
     fakes.github(REFUSES)
     result = repo_fix("--packagist")
@@ -1981,7 +1985,7 @@ def test_a_failed_release_is_reported_with_what_it_said_and_the_registry_is_not_
 def test_a_package_just_released_is_upgraded_in_the_lock_files_of_the_projects_that_pin_it(
     projects, packagist, fakes, repo_fix
 ):
-    released_package(projects, packagist, "kit")
+    _ = released_package(projects, packagist, "kit")
     app = composer_app(projects, "app", **{"me/kit": "v1.0.0"})
     result = repo_fix("--packagist")
     assert result.progress[:7] == [
@@ -2006,9 +2010,11 @@ def test_a_library_s_upgrade_of_a_package_of_yours_is_not_itself_released(
     packagist.has("me/kit")
     projects.tag(kit, "v1.0.1")
     lib = composer_app(projects, "lib", **{"me/kit": "v1.0.0"})
-    (lib / "composer.json").write_text(json.dumps({"name": "me/lib", "require": {"me/kit": "^1"}}))
-    git(lib, "commit", "--quiet", "--all", "--message", "A library")
-    git(lib, "push", "--quiet")
+    _ = (lib / "composer.json").write_text(
+        json.dumps({"name": "me/lib", "require": {"me/kit": "^1"}})
+    )
+    _ = git(lib, "commit", "--quiet", "--all", "--message", "A library")
+    _ = git(lib, "push", "--quiet")
     projects.tag(lib, "v1.0.0")
     packagist.has("me/lib")
     repo_fix("--packagist")
@@ -2151,8 +2157,8 @@ def test_with_pr_integration_a_new_repository_s_first_commit_is_made_on_the_trun
 def test_stashes_and_commits_on_a_detached_head_are_left_for_you(projects, fakes, repo_fix):
     a = projects.pushed_repo("a")
     (a / "f").write_text("change\n")
-    git(a, "stash", "--quiet")
-    git(a, "checkout", "--quiet", "--detach")
+    _ = git(a, "stash", "--quiet")
+    _ = git(a, "checkout", "--quiet", "--detach")
     projects.commit(a, "lost")
     result = repo_fix()
     assert result.progress == []
@@ -2230,7 +2236,7 @@ def test_on_a_terminal_the_path_marks_failures_and_details_are_coloured_as_repo_
     assert result.progress == [
         "\x1b[38;5;246mgroup/\x1b[0m\x1b[1ma\x1b[0m",
         "  \x1b[38;5;246m… Committing with Claude Code's /ianf-commit, which can take a few minutes"
-        "\x1b[0m",
+        + "\x1b[0m",
         f"  \x1b[32m✔\x1b[0m Committed {head} Fake commit",
         "  \x1b[31m✘\x1b[0m \x1b[33mCommit left work uncommitted:\x1b[0m",
         "    \x1b[38;5;246mKept g out.\x1b[0m",

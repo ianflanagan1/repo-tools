@@ -237,11 +237,11 @@ def parse_since(text: str) -> datetime:
 
 
 def _since(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
+    _ = parser.add_argument(
         "--since",
         type=parse_since,
         help=f"a date or time, in UTC unless it gives its offset; {DEFAULT_DAYS} days ago unless"
-        " given",
+        + " given",
     )
 
 

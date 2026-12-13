@@ -14,7 +14,7 @@ DELETE_TOKEN = Token(
     name="GitHub delete_repo token",
     username="github-username",
     create="Create a classic token with only the delete_repo scope at"
-    " https://github.com/settings/tokens.",
+    + " https://github.com/settings/tokens.",
     confirm_each_read=True,
 )
 
@@ -59,7 +59,7 @@ def delete(name: str) -> Done:
 
     typed = terminal.ask(
         f"Delete https://github.com/{repo} ({api.visibility(repo)})? This can't be undone.\n"
-        f"Type {repo} to confirm: "
+        + f"Type {repo} to confirm: "
     )
     if typed != repo:
         raise Precondition("Not confirmed, so nothing was deleted.")

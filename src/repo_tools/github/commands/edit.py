@@ -59,7 +59,7 @@ def edit(name: str, description: str | None, topics: list[str]) -> Done | Nothin
     if description is not None and len(description) > api.DESCRIPTION_MAX_LENGTH:
         raise Precondition(
             f"The description is {len(description)} characters;"
-            f" GitHub allows at most {api.DESCRIPTION_MAX_LENGTH}."
+            + f" GitHub allows at most {api.DESCRIPTION_MAX_LENGTH}."
         )
     repo = api.full_name(name)
     if not api.exists(repo):

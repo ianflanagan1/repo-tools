@@ -35,12 +35,12 @@ def test_sets_the_description_and_gives_the_repos_url(fakes: Fakes):
 
 
 def test_adds_only_the_topics_the_repo_does_not_have(fakes: Fakes):
-    edit("me/thing", None, ["claude-code", "claude-skills"])
+    _ = edit("me/thing", None, ["claude-code", "claude-skills"])
     assert fakes.edit_calls == [("me/thing", None, ("claude-skills",))]
 
 
 def test_leaves_out_a_description_the_repo_already_has(fakes: Fakes):
-    edit("me/thing", "Old.", ["claude-skills"])
+    _ = edit("me/thing", "Old.", ["claude-skills"])
     assert fakes.edit_calls == [("me/thing", None, ("claude-skills",))]
 
 
@@ -53,15 +53,15 @@ def test_has_nothing_to_do_when_the_repo_already_matches(fakes: Fakes):
 
 def test_refuses_a_call_that_changes_nothing(fakes: Fakes):
     with pytest.raises(Precondition, match="--description or --add-topic"):
-        edit("me/thing", None, [])
+        _ = edit("me/thing", None, [])
 
 
 def test_refuses_a_description_longer_than_github_allows(fakes: Fakes):
     with pytest.raises(Precondition, match="350"):
-        edit("me/thing", "x" * 351, [])
+        _ = edit("me/thing", "x" * 351, [])
     assert fakes.edit_calls == []
 
 
 def test_fails_for_a_repo_gh_cannot_see(fakes: Fakes):
     with pytest.raises(Precondition, match="can't see a repo me/missing"):
-        edit("me/missing", "New.", [])
+        _ = edit("me/missing", "New.", [])

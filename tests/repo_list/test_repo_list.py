@@ -77,7 +77,7 @@ def test_an_integration_the_settings_file_names_wrongly_is_reported(projects, ru
     (a / ".config" / "ianf-repo-tools.toml").write_text('version = 1\nintegration = "yolo"\n')
     assert run().listing == [
         "🔧 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: integration must be one of direct, "
-        "pr-rebase, pr-merge"
+        + "pr-rebase, pr-merge"
     ]
 
 
@@ -447,7 +447,7 @@ def test_repositories_inside_a_repository_are_not_searched_for(projects, run):
     a = projects.pushed_repo("a")
     projects.git("init", "--quiet", a / "inner")
     with open(a / ".git" / "info" / "exclude", "a") as exclude:
-        exclude.write("inner\n")
+        _ = exclude.write("inner\n")
     assert run("--all").listing == ["🏠 ❔    a  main  ✔"]
 
 
@@ -699,7 +699,7 @@ def test_on_a_terminal_the_parent_path_name_and_problems_are_coloured_apart(
     projects.local_repo("group/a")
     assert run().listing == [
         "🏠 🔌    \x1b[38;5;246mgroup/\x1b[0m\x1b[1ma\x1b[0m  "
-        "\x1b[38;5;246mmain\x1b[0m  \x1b[31m✘\x1b[0m \x1b[33m🔌 no remote\x1b[0m"
+        + "\x1b[38;5;246mmain\x1b[0m  \x1b[31m✘\x1b[0m \x1b[33m🔌 no remote\x1b[0m"
     ]
 
 

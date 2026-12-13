@@ -8,6 +8,7 @@ Whose dependency it is doesn't matter here: the Packagist and npm checks judge t
 
 from collections.abc import Set
 from pathlib import Path
+from typing import override
 
 from repo_list.plugin import Badge, Problem, Slot
 from repo_list.scan import Directory, Plugin
@@ -24,6 +25,7 @@ class Dependency(Plugin):
         self.offering = offering
         """Every directory found whose flake has an output for other flakes."""
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         found = dependencies.discover(directory.path, self.pinned, self.offering)
         return [Badge(Slot.DEPENDENCY, dependencies.icon(d)) for d in found]

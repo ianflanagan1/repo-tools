@@ -51,24 +51,24 @@ def test_the_delete_token_is_stored_so_macos_asks_for_your_password_on_each_read
 
 
 def test_asks_for_the_full_name_of_a_repo_given_by_bare_name(fakes: Fakes):
-    delete("thing")
+    _ = delete("thing")
     assert "Type team/thing to confirm" in fakes.prompts[0]
 
 
 def test_the_prompt_names_the_repo_url_and_visibility(fakes: Fakes):
-    delete("team/thing")
+    _ = delete("team/thing")
     assert "Delete https://bitbucket.org/team/thing (private)?" in fakes.prompts[0]
 
 
 def test_anything_but_the_full_name_deletes_nothing_and_reads_no_token(fakes: Fakes):
     fakes.answer = "thing"
     with pytest.raises(Precondition, match="Not confirmed"):
-        delete("team/thing")
+        _ = delete("team/thing")
     assert fakes.tokens_read == []
     assert fakes.deleted_with == []
 
 
 def test_a_repo_bitbucket_does_not_have_stops_it_before_asking(fakes: Fakes):
     with pytest.raises(Precondition, match="No Bitbucket repo team/missing"):
-        delete("team/missing")
+        _ = delete("team/missing")
     assert fakes.prompts == []

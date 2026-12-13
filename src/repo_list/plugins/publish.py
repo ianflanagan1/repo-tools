@@ -9,7 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never
+from typing import assert_never, override
 
 from repo_list import git_hosts
 from repo_list.git import git
@@ -45,11 +45,13 @@ class Publish(Plugin):
     def __init__(self, wait_for_ci: bool) -> None:
         self.wait_for_ci = wait_for_ci
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         if directory.place and isinstance(directory.place.origin, LocalOnly):
             return []
         return [] if git(directory.path, "remote") else [NoRemote()]
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         """Publishes the repository on its origin's git host. Says whether it worked."""
         place = directory.place

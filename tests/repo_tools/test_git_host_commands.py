@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from typing import override
 
 import pytest
 
@@ -19,29 +20,37 @@ class FakeGitHostApi(GitHostApi):
     def __init__(self) -> None:
         self.asked: list[tuple] = []
 
+    @override
     def full_name(self, repo: str) -> str:
         return repo if "/" in repo else f"me/{repo}"
 
+    @override
     def url(self, repo: str) -> str:
         return f"git@fake.example:{repo}.git"
 
+    @override
     def main_branch(self, repo: str) -> str:
         return "main"
 
+    @override
     def file(self, repo: str, revision: str, path: str) -> str | None:
         return None
 
+    @override
     def environments(self, repo: str) -> list[str]:
         return ["production"]
 
+    @override
     def deployments(self, repo, environment, since):
         self.asked.append(("deployments", repo, environment, since))
         return [Deployment("1", "production", "a" * 40, Status.SUCCEEDED, T, T, "https://x/1")]
 
+    @override
     def merged_pull_requests(self, repo, since, base=None):
         self.asked.append(("merged", repo, since, base))
         return [PullRequest(3, "Fix", "me", "main", T, T, "b" * 40, "https://x/3")]
 
+    @override
     def commits_between(self, repo, base, head):
         self.asked.append(("commits", repo, base, head))
         return [Commit("c" * 40, T, "Fix it", merge=False)]
@@ -96,18 +105,18 @@ def test_url_prints_the_repo_and_its_url_as_a_json_line_then_the_status_line(git
 
 
 def test_a_bare_repo_name_is_given_the_hosts_default_owner(git_host):
-    bitbucket(["commits", "app", "v1", "v2"])
+    _ = bitbucket(["commits", "app", "v1", "v2"])
     assert git_host.asked == [("commits", "me/app", "v1", "v2")]
 
 
 def test_merged_passes_the_base_branch_on(git_host, capsys):
-    bitbucket(["merged", "me/app", "--base", "main", "--since", "2026-08-01"])
+    _ = bitbucket(["merged", "me/app", "--base", "main", "--since", "2026-08-01"])
     assert git_host.asked[0][3] == "main"
     assert data(capsys.readouterr().out)[0]["merge_commit"] == "b" * 40
 
 
 def test_since_is_thirty_days_ago_unless_given(git_host):
-    github(["deployments", "me/app", "production"])
+    _ = github(["deployments", "me/app", "production"])
     since = git_host.asked[0][3]
     assert abs(datetime.now(UTC) - timedelta(days=30) - since) < timedelta(minutes=1)
 
@@ -124,6 +133,6 @@ def test_since_takes_a_time_with_its_offset_converted_to_utc():
 
 def test_since_that_is_not_a_date_is_a_usage_error(git_host, capsys):
     with pytest.raises(SystemExit) as exit:
-        github(["deployments", "me/app", "production", "--since", "last week"])
+        _ = github(["deployments", "me/app", "production", "--since", "last week"])
     assert exit.value.code == 2
     assert "isn't a date" in capsys.readouterr().err

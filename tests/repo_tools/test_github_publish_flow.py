@@ -53,15 +53,15 @@ def project(tmp_path: Path) -> Path:
     project = tmp_path / "thing"
     remote = tmp_path / "remote.git"
     project.mkdir()
-    git(tmp_path, "init", "--quiet", "--bare", str(remote))
-    git(project, "init", "--quiet", "--initial-branch", "main")
-    git(project, "config", "user.name", "t")
-    git(project, "config", "user.email", "t@t")
-    git(project, "config", f"url.{remote}.insteadOf", "git@github.com:me/thing.git")
-    (project / "composer.json").write_text('{"description": "A thing"}')
-    git(project, "add", "--all")
-    git(project, "commit", "--quiet", "--message", "init")
-    git(project, "tag", "v1.0.0")
+    _ = git(tmp_path, "init", "--quiet", "--bare", str(remote))
+    _ = git(project, "init", "--quiet", "--initial-branch", "main")
+    _ = git(project, "config", "user.name", "t")
+    _ = git(project, "config", "user.email", "t@t")
+    _ = git(project, "config", f"url.{remote}.insteadOf", "git@github.com:me/thing.git")
+    _ = (project / "composer.json").write_text('{"description": "A thing"}')
+    _ = git(project, "add", "--all")
+    _ = git(project, "commit", "--quiet", "--message", "init")
+    _ = git(project, "tag", "v1.0.0")
     return project
 
 
@@ -93,13 +93,13 @@ def test_the_private_flag_creates_a_private_repo(github, project):
 
 def test_a_repo_name_after_the_directory_names_the_repo(github, project):
     remote = project.parent / "remote.git"
-    git(project, "config", f"url.{remote}.insteadOf", "git@github.com:me/other.git")
+    _ = git(project, "config", f"url.{remote}.insteadOf", "git@github.com:me/other.git")
     assert main(["publish", str(project), "other"]) == 0
     assert github.created == [("me/other", "public", "A thing")]
 
 
 def test_publishing_again_has_nothing_to_do(github, project):
-    publish(project, "public", None, model=None)
+    _ = publish(project, "public", None, model=None)
     outcome.reset()
     result = publish(project, "public", None, model=None)
     assert isinstance(result, NothingToDo)
@@ -107,24 +107,24 @@ def test_publishing_again_has_nothing_to_do(github, project):
 
 
 def test_a_new_commit_is_pushed_on_publishing_again(github, project):
-    publish(project, "public", None, model=None)
+    _ = publish(project, "public", None, model=None)
     outcome.reset()
-    git(project, "commit", "--quiet", "--allow-empty", "--message", "more")
+    _ = git(project, "commit", "--quiet", "--allow-empty", "--message", "more")
     assert isinstance(publish(project, "public", None, model=None), Done)
     assert outcome.changes() == ["Pushed main"]
 
 
 def test_an_origin_for_another_repo_stops_it_before_creating_anything(github, project):
-    git(project, "remote", "add", "origin", "git@github.com:someone/else.git")
+    _ = git(project, "remote", "add", "origin", "git@github.com:someone/else.git")
     with pytest.raises(Precondition, match="origin is git@github.com:someone/else.git"):
-        publish(project, "public", None, model=None)
+        _ = publish(project, "public", None, model=None)
     assert github.created == []
 
 
 def test_an_existing_repo_with_the_other_visibility_is_left_alone(github, project):
     github.repos["me/thing"] = "private"
     with pytest.raises(Precondition, match="already exists and is private, not public"):
-        publish(project, "public", None, model=None)
+        _ = publish(project, "public", None, model=None)
     assert outcome.changes() == []
 
 
@@ -145,23 +145,23 @@ class Model:
 @pytest.fixture
 def undescribed(project: Path) -> Path:
     """The project, with no description in its manifest."""
-    (project / "composer.json").write_text("{}")
-    (project / "README.md").write_text("# Thing\nSorts socks.\n")
-    git(project, "add", "--all")
-    git(project, "commit", "--quiet", "--message", "undescribe")
+    _ = (project / "composer.json").write_text("{}")
+    _ = (project / "README.md").write_text("# Thing\nSorts socks.\n")
+    _ = git(project, "add", "--all")
+    _ = git(project, "commit", "--quiet", "--message", "undescribe")
     return project
 
 
 def test_a_description_in_the_manifest_is_used_without_asking_the_model(github, project):
     model = Model("Generated.")
-    publish(project, "public", None, model)
+    _ = publish(project, "public", None, model)
     assert github.created == [("me/thing", "public", "A thing")]
     assert model.prompts == []
 
 
 def test_without_a_manifest_description_the_model_writes_one(github, undescribed, capsys):
     model = Model("Sorts socks.")
-    publish(undescribed, "public", None, model)
+    _ = publish(undescribed, "public", None, model)
     assert github.created == [("me/thing", "public", "Sorts socks.")]
     [prompt] = model.prompts
     assert "Repository: thing" in prompt
@@ -170,24 +170,24 @@ def test_without_a_manifest_description_the_model_writes_one(github, undescribed
 
 def test_the_model_writes_for_the_repo_name_given(github, undescribed):
     remote = undescribed.parent / "remote.git"
-    git(undescribed, "config", f"url.{remote}.insteadOf", "git@github.com:me/other.git")
+    _ = git(undescribed, "config", f"url.{remote}.insteadOf", "git@github.com:me/other.git")
     model = Model("Sorts socks.")
-    publish(undescribed, "public", "other", model)
+    _ = publish(undescribed, "public", "other", model)
     assert "Repository: other" in model.prompts[0]
 
 
 def test_a_reply_over_githubs_limit_publishes_with_no_description(github, undescribed):
-    publish(undescribed, "public", None, Model("x" * (api.DESCRIPTION_MAX_LENGTH + 1)))
+    _ = publish(undescribed, "public", None, Model("x" * (api.DESCRIPTION_MAX_LENGTH + 1)))
     assert github.created == [("me/thing", "public", "")]
 
 
 def test_a_model_that_cannot_reply_publishes_with_no_description(github, undescribed):
-    publish(undescribed, "public", None, Model(None))
+    _ = publish(undescribed, "public", None, Model(None))
     assert github.created == [("me/thing", "public", "")]
 
 
 def test_with_no_model_it_publishes_with_no_description(github, undescribed):
-    publish(undescribed, "public", None, model=None)
+    _ = publish(undescribed, "public", None, model=None)
     assert github.created == [("me/thing", "public", "")]
 
 
@@ -204,9 +204,9 @@ def ci_waits(project: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Gives the project a CI workflow, and records each wait for a CI run instead of waiting."""
     workflows = project / ".github" / "workflows"
     workflows.mkdir(parents=True)
-    (workflows / "ci.yml").write_text("on: push\n")
-    git(project, "add", "--all")
-    git(project, "commit", "--quiet", "--message", "ci")
+    _ = (workflows / "ci.yml").write_text("on: push\n")
+    _ = git(project, "add", "--all")
+    _ = git(project, "commit", "--quiet", "--message", "ci")
     waits: list[str] = []
     monkeypatch.setattr(publish_module, "_wait_for_ci", lambda repo, commit: waits.append(repo))
     return waits

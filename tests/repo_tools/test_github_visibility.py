@@ -40,12 +40,12 @@ def test_makes_a_public_repo_private_and_gives_its_url(fakes: Fakes):
 
 def test_makes_a_private_repo_public(fakes: Fakes):
     fakes.visibility["me/thing"] = "private"
-    set_visibility("me/thing", "public")
+    _ = set_visibility("me/thing", "public")
     assert fakes.set_calls == [("me/thing", "public")]
 
 
 def test_changes_a_repo_given_by_bare_name_under_the_current_user(fakes: Fakes):
-    set_visibility("thing", "private")
+    _ = set_visibility("thing", "private")
     assert fakes.set_calls == [("me/thing", "private")]
 
 
@@ -58,5 +58,5 @@ def test_has_nothing_to_do_for_a_repo_that_already_has_that_visibility(fakes: Fa
 
 def test_fails_for_a_repo_gh_cannot_see(fakes: Fakes):
     with pytest.raises(Precondition, match="can't see a repo me/missing"):
-        set_visibility("me/missing", "private")
+        _ = set_visibility("me/missing", "private")
     assert fakes.set_calls == []

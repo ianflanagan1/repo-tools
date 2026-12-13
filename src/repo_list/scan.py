@@ -252,13 +252,13 @@ def survey(directories: list[Directory], plugins: list[Plugin], fetch_first: boo
         if fetch_first:
             first: dict[Path | None, Path] = {}
             for repo, common in zip(repos, shared, strict=True):
-                first.setdefault(common if common else repo.path, repo.path)
+                _ = first.setdefault(common if common else repo.path, repo.path)
             fetched = dict(zip(first, pool.map(fetch, first.values()), strict=True))
             for repo, common in zip(repos, shared, strict=True):
                 repo.fetched = fetched[common if common else repo.path]
                 repo.fetch_failed = not repo.fetched
-        list(pool.map(lambda directory: locate(directory), repos))
-        list(pool.map(lambda directory: check_all(directory, plugins), directories))
+        _ = list(pool.map(lambda directory: locate(directory), repos))
+        _ = list(pool.map(lambda directory: check_all(directory, plugins), directories))
     for repo in repos:
         if repo.place is None:
             repo.found = {}

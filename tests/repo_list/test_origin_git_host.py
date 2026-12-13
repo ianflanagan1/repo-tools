@@ -9,7 +9,7 @@ ELSEWHERE = "though .config/ianf-repo-tools.toml puts it on GitHub"
 
 def put_origin_on(projects, repo: Path, table: str) -> None:
     """Commits and pushes settings whose remotes are table, as TOML after [remotes]."""
-    (repo / SETTINGS).write_text(f'version = 1\nintegration = "direct"\n\n{table}')
+    _ = (repo / SETTINGS).write_text(f'version = 1\nintegration = "direct"\n\n{table}')
     projects.git("-C", repo, "commit", "--quiet", "--all", "--message", "Settings")
     projects.git("-C", repo, "push", "--quiet")
 
@@ -30,7 +30,7 @@ def test_origin_on_a_git_host_its_settings_say_nothing_of_is_reported(projects, 
     projects.git("-C", a, "remote", "set-url", "origin", "git@github.com:me/a.git")
     assert run().listing == [
         "🏠 🐙    a  main  ✘ 🔧 .config/ianf-repo-tools.toml doesn't set"
-        " remotes.origin.git-host or remotes.origin.visibility"
+        + " remotes.origin.git-host or remotes.origin.visibility"
     ]
 
 
@@ -86,7 +86,7 @@ def test_a_git_host_that_cant_be_used_is_a_settings_problem_shown_alone(projects
     put_origin_on(projects, a, '[remotes.origin]\ngit-host = "gitlab"\n')
     assert run().listing == [
         "🏠 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: remotes.origin.git-host must be"
-        " one of github, bitbucket, none"
+        + " one of github, bitbucket, none"
     ]
 
 
@@ -95,7 +95,7 @@ def test_a_remote_other_than_origin_cant_be_set_yet(projects, run):
     put_origin_on(projects, a, '[remotes.mirror]\ngit-host = "github"\n')
     assert run().listing == [
         "🏠 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: remotes can only set origin for now,"
-        " not mirror"
+        + " not mirror"
     ]
 
 
@@ -119,7 +119,7 @@ def test_a_local_only_repository_with_pr_integration_is_a_settings_problem(proje
     projects.local_repo("a")
     assert run().listing == [
         '📏 💻    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: remotes.origin.git-host = "none"'
-        ' needs integration = "direct", as there are no pull requests without a remote'
+        + ' needs integration = "direct", as there are no pull requests without a remote'
     ]
 
 
@@ -128,7 +128,7 @@ def test_a_visibility_that_cant_be_used_is_a_settings_problem(projects, run):
     put_origin_on(projects, a, '[remotes.origin]\ngit-host = "github"\nvisibility = "secret"\n')
     assert run().listing == [
         "🏠 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: remotes.origin.visibility must be"
-        " one of public, private"
+        + " one of public, private"
     ]
 
 
@@ -137,5 +137,5 @@ def test_a_visibility_for_a_local_only_repository_is_a_settings_problem(projects
     put_origin_on(projects, a, '[remotes.origin]\ngit-host = "none"\nvisibility = "private"\n')
     assert run().listing == [
         "🏠 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: remotes.origin.visibility can't be"
-        ' set with git-host = "none", as it\'s never published'
+        + ' set with git-host = "none", as it\'s never published'
     ]

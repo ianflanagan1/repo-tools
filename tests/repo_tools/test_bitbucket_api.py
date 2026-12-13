@@ -57,7 +57,7 @@ def test_reads_the_repo_from_an_ssh_or_https_url(url: str):
 
 def test_rejects_a_url_that_is_not_on_bitbucket():
     with pytest.raises(Precondition, match="not a Bitbucket repo"):
-        api.repo_from_url("git@github.com:team/app.git")
+        _ = api.repo_from_url("git@github.com:team/app.git")
 
 
 @pytest.mark.parametrize(
@@ -101,7 +101,7 @@ def test_reads_pages_only_as_far_as_asked(server, client):
 
 def test_asks_for_merged_pull_requests_updated_since_into_a_base(server, client):
     server.answers = [{"values": []}]
-    list(client.merged_pull_requests("team/app", "2026-09-01T00:00:00+00:00", "main"))
+    _ = list(client.merged_pull_requests("team/app", "2026-09-01T00:00:00+00:00", "main"))
     url = server.requests[0].url
     assert "updated_on+%3E%3D+2026-09-01T00%3A00%3A00%2B00%3A00" in url
     assert "destination.branch.name+%3D+%22main%22" in url
@@ -168,7 +168,7 @@ def test_asks_for_a_step_log_as_text_not_json(server, client):
 
 def test_asks_for_pages_no_longer_than_the_pull_requests_endpoint_allows(server, client):
     server.answers = [{"values": []}]
-    list(client.merged_pull_requests("team/app", "2026-09-01T00:00:00+00:00", None))
+    _ = list(client.merged_pull_requests("team/app", "2026-09-01T00:00:00+00:00", None))
     assert "pagelen=50" in server.requests[0].url
 
 

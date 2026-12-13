@@ -46,18 +46,18 @@ def services(monkeypatch: pytest.MonkeyPatch) -> Services:
 
 
 def git(directory: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(directory), *args], check=True, capture_output=True)
+    _ = subprocess.run(["git", "-C", str(directory), *args], check=True, capture_output=True)
 
 
 @pytest.fixture
 def package(tmp_path: Path) -> Path:
     directory = tmp_path / "thing"
     (directory / ".github" / "workflows").mkdir(parents=True)
-    (directory / ".github" / "workflows" / "publish.yml").write_text("on: push\n")
-    (directory / "devbox.json").write_text("{}")
-    (directory / "package.json").write_text(
+    _ = (directory / ".github" / "workflows" / "publish.yml").write_text("on: push\n")
+    _ = (directory / "devbox.json").write_text("{}")
+    _ = (directory / "package.json").write_text(
         '{"name": "@me/thing", "version": "0.0.0",'
-        ' "repository": {"url": "git+https://github.com/me/thing.git"}}'
+        + ' "repository": {"url": "git+https://github.com/me/thing.git"}}'
     )
     git(directory.parent, "init", "--quiet", "--initial-branch", "main", "thing")
     git(directory, "add", "--all")
@@ -91,7 +91,7 @@ def test_publishing_a_new_package_publishes_its_tagged_version_and_trusts_the_wo
 
 
 def test_publishing_again_has_nothing_to_do(services, package):
-    publish(package)
+    _ = publish(package)
     outcome.reset()
     result = publish(package)
     assert isinstance(result, NothingToDo)
@@ -101,7 +101,7 @@ def test_publishing_again_has_nothing_to_do(services, package):
 
 def test_a_package_already_on_npm_only_gets_the_workflow_trusted(services, package):
     services.versions = frozenset({"0.1.0"})
-    publish(package)
+    _ = publish(package)
     assert services.published == []
     assert outcome.changes() == ["Trusted me/thing's publish.yml to publish @me/thing"]
 
@@ -115,14 +115,14 @@ def test_a_package_already_on_npm_needs_no_version_tag(services, package):
 def test_the_highest_version_tag_at_head_is_published(services, package):
     git(package, "tag", "v0.2.0")
     git(package, "tag", "latest")
-    publish(package)
+    _ = publish(package)
     assert services.published == [("thing", "0.2.0")]
 
 
 def test_a_new_package_without_a_version_tag_at_head_is_refused(services, package):
     git(package, "tag", "--delete", "v0.1.0")
     with pytest.raises(Precondition, match="HEAD has no version tag") as problem:
-        publish(package)
+        _ = publish(package)
     assert problem.value.details == (
         f"Run `github release {package} minor` first; its tag is the version published.",
     )
@@ -132,7 +132,7 @@ def test_a_new_package_without_a_version_tag_at_head_is_refused(services, packag
 def test_a_new_package_with_uncommitted_changes_is_refused(services, package):
     (package / "README.md").write_text("draft\n")
     with pytest.raises(Precondition, match="Uncommitted changes"):
-        publish(package)
+        _ = publish(package)
     assert services.published == []
 
 
@@ -140,7 +140,7 @@ def test_another_trusted_publisher_is_refused_rather_than_replaced(services, pac
     services.versions = frozenset({"0.1.0"})
     services.configs = [{"id": "a1", "type": "github", "file": "release.yml", "repository": "x/y"}]
     with pytest.raises(Precondition, match="already trusts another publisher") as problem:
-        publish(package)
+        _ = publish(package)
     assert problem.value.details == (
         "To replace it: npm trust revoke @me/thing --id=a1",
         "Then run `npmjs publish` again.",
@@ -150,7 +150,7 @@ def test_another_trusted_publisher_is_refused_rather_than_replaced(services, pac
 def test_a_private_repo_is_refused_before_anything_changes(services, package):
     services.visibility = "private"
     with pytest.raises(Precondition, match="npm provenance needs a public repo"):
-        publish(package)
+        _ = publish(package)
     assert services.published == []
 
 
@@ -159,32 +159,32 @@ def test_a_repository_in_package_json_other_than_origin_is_refused(services, pac
         '{"name": "@me/thing", "repository": "https://github.com/me/other"}'
     )
     with pytest.raises(Precondition, match="package.json names me/other, but origin is me/thing"):
-        publish(package)
+        _ = publish(package)
 
 
 def test_a_package_without_the_publish_workflow_is_refused(services, package):
     (package / ".github" / "workflows" / "publish.yml").unlink()
     with pytest.raises(Precondition, match="No .github/workflows/publish.yml"):
-        publish(package)
+        _ = publish(package)
 
 
 def test_a_package_without_a_devbox_is_refused(services, package):
     (package / "devbox.json").unlink()
     with pytest.raises(Precondition, match="No devbox.json"):
-        publish(package)
+        _ = publish(package)
 
 
 def test_publishing_when_not_logged_in_to_npm_is_refused(services, package):
     services.user = None
     with pytest.raises(Precondition, match="Not logged in to npm") as problem:
-        publish(package)
+        _ = publish(package)
     assert problem.value.details == (f"Run `devbox run -- npm login` in {package}.",)
 
 
 def test_an_npm_account_without_two_factor_authentication_is_refused(services, package):
     services.two_factor = False
     with pytest.raises(Precondition, match="Two-factor authentication is off") as problem:
-        publish(package)
+        _ = publish(package)
     assert problem.value.details == (
         "npm needs it to publish and to trust a workflow.",
         "Turn it on for authorization and writes at https://www.npmjs.com/settings/me/tfa,",

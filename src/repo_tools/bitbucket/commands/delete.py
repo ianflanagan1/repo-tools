@@ -65,7 +65,7 @@ def delete(name: str) -> Done:
     visibility = "private" if existing.get("is_private") else "public"
     typed = terminal.ask(
         f"Delete {api.web_url(repo)} ({visibility})? This can't be undone.\n"
-        f"Type {repo} to confirm: "
+        + f"Type {repo} to confirm: "
     )
     if typed != repo:
         raise Precondition("Not confirmed, so nothing was deleted.")

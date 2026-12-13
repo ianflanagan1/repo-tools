@@ -61,12 +61,12 @@ def edit(repo: str, description: str | None, add_topics: tuple[str, ...]) -> Non
         command += ["--description", description]
     for topic in add_topics:
         command += ["--add-topic", topic]
-    output(*command)
+    _ = output(*command)
 
 
 def set_visibility(repo: str, visibility: str) -> None:
     """Makes the repo public or private, accepting what GitHub warns that costs, such as stars."""
-    output(
+    _ = output(
         "gh",
         "repo",
         "edit",
@@ -88,7 +88,7 @@ def is_archived(repo: str) -> bool:
 
 
 def archive(repo: str) -> None:
-    output("gh", "repo", "archive", repo, "--yes")
+    _ = output("gh", "repo", "archive", repo, "--yes")
 
 
 def delete(repo: str, token: str) -> None:
@@ -96,7 +96,7 @@ def delete(repo: str, token: str) -> None:
 
     The token reaches gh through its environment, so it never appears on a command line.
     """
-    output("gh", "repo", "delete", repo, "--yes", env={"GH_TOKEN": token})
+    _ = output("gh", "repo", "delete", repo, "--yes", env={"GH_TOKEN": token})
 
 
 def release_exists(repo: str, tag: str) -> bool:
@@ -105,7 +105,7 @@ def release_exists(repo: str, tag: str) -> bool:
 
 def create_release(repo: str, tag: str) -> None:
     """Creates the GitHub release of an existing tag, with notes generated from its commits."""
-    output("gh", "release", "create", tag, "--repo", repo, "--verify-tag", "--generate-notes")
+    _ = output("gh", "release", "create", tag, "--repo", repo, "--verify-tag", "--generate-notes")
 
 
 def current_name(repo: str) -> str | None:
@@ -117,7 +117,7 @@ def current_name(repo: str) -> str | None:
 
 def rename(repo: str, new_name: str) -> None:
     """Renames the repo, keeping its owner. GitHub redirects the old name until a repo takes it."""
-    output("gh", "repo", "rename", new_name, "--repo", repo, "--yes")
+    _ = output("gh", "repo", "rename", new_name, "--repo", repo, "--yes")
 
 
 def ssh_url(repo: str) -> str:

@@ -7,7 +7,7 @@ from repo_tools import clone
 
 def test_reads_origin_as_configured_ignoring_url_rewrites(tmp_path):
     def git(*args: str) -> None:
-        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
+        _ = subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
 
     git("init", "--quiet")
     git("remote", "add", "origin", "git@github.com:me/thing.git")
@@ -16,18 +16,20 @@ def test_reads_origin_as_configured_ignoring_url_rewrites(tmp_path):
 
 
 def test_has_no_origin_for_a_repo_without_one(tmp_path):
-    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
+    _ = subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
     assert clone.origin_url(tmp_path) is None
 
 
 def test_a_push_that_updated_nothing_says_so(tmp_path):
     def git(*args: str) -> None:
-        subprocess.run(
+        _ = subprocess.run(
             ["git", "-C", str(tmp_path / "work"), *args], check=True, capture_output=True
         )
 
-    subprocess.run(["git", "init", "--quiet", "--bare", str(tmp_path / "remote.git")], check=True)
-    subprocess.run(
+    _ = subprocess.run(
+        ["git", "init", "--quiet", "--bare", str(tmp_path / "remote.git")], check=True
+    )
+    _ = subprocess.run(
         ["git", "init", "--quiet", "--initial-branch", "main", str(tmp_path / "work")], check=True
     )
     git(

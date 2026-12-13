@@ -108,7 +108,7 @@ def origin_git_host_in(table: dict, where: str) -> Origin | Invalid | None:
         if "visibility" in origin:
             return Invalid(
                 f'{where}.{ORIGIN}.visibility can\'t be set with git-host = "{LOCAL_ONLY}",'
-                " as it's never published"
+                + " as it's never published"
             )
         return LocalOnly()
     if git_host not in set(GitHost):

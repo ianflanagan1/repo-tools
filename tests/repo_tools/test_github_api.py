@@ -20,7 +20,7 @@ def test_reads_the_repo_from_an_ssh_or_https_url(url: str):
 
 def test_rejects_a_url_that_is_not_on_github():
     with pytest.raises(Precondition, match="not a GitHub repo"):
-        api.repo_from_url("git@gitlab.com:someone/phpstan-foo.git")
+        _ = api.repo_from_url("git@gitlab.com:someone/phpstan-foo.git")
 
 
 def test_keeps_a_full_name_as_it_is():

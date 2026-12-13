@@ -14,6 +14,7 @@ import subprocess
 from collections.abc import Set
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 from repo_list import ecosystems
 from repo_list.config import Config
@@ -55,6 +56,7 @@ class Release(Plugin):
         self.offering = offering
         """Every directory found whose flake has an output for other flakes."""
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         """The commits since the latest version worth releasing, or every commit of a package
         never released, when the trunk of a package of yours released by version tag is checked
@@ -74,6 +76,7 @@ class Release(Plugin):
             return []
         return [Unreleased(since, int(git(repo, "rev-list", "--count", f"{since}..HEAD")))]
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         """Releases HEAD as the next patch version on origin's git host. Says whether it worked."""
         repo = directory.path

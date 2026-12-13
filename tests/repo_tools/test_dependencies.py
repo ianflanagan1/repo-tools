@@ -34,7 +34,7 @@ NONE_OFFERING: frozenset[Path] = frozenset()
 
 def write_json(path: Path, data: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data))
+    _ = path.write_text(json.dumps(data))
 
 
 def test_a_directory_without_a_manifest_is_no_dependency(tmp_path: Path):
@@ -67,21 +67,21 @@ def test_a_private_package_json_is_no_dependency(tmp_path: Path):
 
 
 def test_a_pyproject_another_project_pins_is_a_python_package(tmp_path: Path):
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "thing"\n')
+    _ = (tmp_path / "pyproject.toml").write_text('[project]\nname = "thing"\n')
     assert discover(tmp_path, {Name(Ecosystem.PYTHON, "thing")}, NONE_OFFERING) == [
         PythonPackage("thing")
     ]
 
 
 def test_a_python_package_is_pinned_by_its_normalised_name(tmp_path: Path):
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "Cli_Kit"\n')
+    _ = (tmp_path / "pyproject.toml").write_text('[project]\nname = "Cli_Kit"\n')
     assert discover(tmp_path, {Name(Ecosystem.PYTHON, "cli-kit")}, NONE_OFFERING) == [
         PythonPackage("Cli_Kit")
     ]
 
 
 def test_a_pyproject_nothing_pins_is_no_dependency_even_with_a_build_backend(tmp_path: Path):
-    (tmp_path / "pyproject.toml").write_text(
+    _ = (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "tools"\n\n[build-system]\nbuild-backend = "uv_build"\n'
     )
     assert discover(tmp_path, {Name(Ecosystem.NPM, "tools")}, NONE_OFFERING) == []
@@ -112,7 +112,7 @@ replace (
 
 
 def go_mod(tmp_path: Path, text: str) -> None:
-    (tmp_path / "go.mod").write_text(text)
+    _ = (tmp_path / "go.mod").write_text(text)
 
 
 def test_a_go_module_another_project_requires_is_a_go_module_package(tmp_path: Path):
@@ -137,14 +137,14 @@ def flake_repo(tmp_path: Path, flake: str, *remotes: tuple[str, str]) -> Path:
     """A git repository whose committed flake.nix is flake, with each remote by name and URL."""
     repo = tmp_path / "flake"
     repo.mkdir()
-    (repo / "flake.nix").write_text(flake)
+    _ = (repo / "flake.nix").write_text(flake)
     for command in (
         ["init", "--quiet"],
         ["add", "flake.nix"],
         ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", "init"],
         *(["remote", "add", name, url] for name, url in remotes),
     ):
-        subprocess.run(["git", "-C", str(repo), *command], check=True, capture_output=True)
+        _ = subprocess.run(["git", "-C", str(repo), *command], check=True, capture_output=True)
     return repo
 
 
@@ -207,17 +207,17 @@ def test_the_projects_offering_outputs_are_those_nix_lists_one_for(tmp_path: Pat
 
 
 def test_a_copier_yml_is_a_copier_template(tmp_path: Path):
-    (tmp_path / "copier.yml").write_text("_subdirectory: template\n")
+    _ = (tmp_path / "copier.yml").write_text("_subdirectory: template\n")
     assert discover(tmp_path, NONE_PINNED, NONE_OFFERING) == [CopierTemplate()]
 
 
 def test_a_copier_yaml_is_a_copier_template_too(tmp_path: Path):
-    (tmp_path / "copier.yaml").write_text("_subdirectory: template\n")
+    _ = (tmp_path / "copier.yaml").write_text("_subdirectory: template\n")
     assert discover(tmp_path, NONE_PINNED, NONE_OFFERING) == [CopierTemplate()]
 
 
 def test_a_repository_can_be_several_kinds_of_dependency_in_a_fixed_order(tmp_path: Path):
-    (tmp_path / "copier.yml").write_text("")
+    _ = (tmp_path / "copier.yml").write_text("")
     write_json(tmp_path / "package.json", {"name": "thing"})
     write_json(tmp_path / "composer.json", {"name": "me/thing"})
     assert discover(tmp_path, NONE_PINNED, NONE_OFFERING) == [
@@ -228,9 +228,9 @@ def test_a_repository_can_be_several_kinds_of_dependency_in_a_fixed_order(tmp_pa
 
 
 def test_a_manifest_it_cannot_parse_is_no_dependency(tmp_path: Path):
-    (tmp_path / "composer.json").write_text("not json")
-    (tmp_path / "package.json").write_text("[]")
-    (tmp_path / "pyproject.toml").write_text("[project")
+    _ = (tmp_path / "composer.json").write_text("not json")
+    _ = (tmp_path / "package.json").write_text("[]")
+    _ = (tmp_path / "pyproject.toml").write_text("[project")
     assert discover(tmp_path, NONE_PINNED, NONE_OFFERING) == []
 
 
@@ -240,7 +240,7 @@ def test_a_manifest_it_cannot_parse_is_no_dependency(tmp_path: Path):
 def test_a_project_is_called_by_the_name_in_each_of_its_manifests(tmp_path: Path):
     write_json(tmp_path / "composer.json", {"name": "Me/Thing", "type": "project"})
     write_json(tmp_path / "package.json", {"name": "@me/thing", "private": True})
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "My.Thing"\n')
+    _ = (tmp_path / "pyproject.toml").write_text('[project]\nname = "My.Thing"\n')
     go_mod(tmp_path, "module github.com/me/thing // the module\n")
     assert names(tmp_path) == {
         Name(Ecosystem.COMPOSER, "me/thing"),
@@ -293,14 +293,14 @@ def test_a_repository_on_this_machine_fetches_from_its_path_as_it_is():
 
 
 def pyproject(tmp_path: Path, text: str) -> None:
-    (tmp_path / "pyproject.toml").write_text('[project]\nname = "app"\n' + text)
+    _ = (tmp_path / "pyproject.toml").write_text('[project]\nname = "app"\n' + text)
 
 
 def test_a_python_dependency_from_a_git_source_is_pinned(tmp_path: Path):
     pyproject(
         tmp_path,
         'dependencies = ["cli-kit"]\n\n[tool.uv.sources]\n'
-        'cli-kit = { git = "https://github.com/me/cli-kit", branch = "main" }\n',
+        + 'cli-kit = { git = "https://github.com/me/cli-kit", branch = "main" }\n',
     )
     assert pinned(tmp_path) == {Name(Ecosystem.PYTHON, "cli-kit")}
 
@@ -309,9 +309,9 @@ def test_a_python_dependency_with_any_of_its_sources_from_git_is_pinned(tmp_path
     pyproject(
         tmp_path,
         'dependencies = ["Cli_Kit>=0.1"]\n\n[tool.uv.sources]\ncli-kit = [\n'
-        '  { path = "../cli-kit", marker = "sys_platform == \'darwin\'" },\n'
-        '  { git = "https://github.com/me/cli-kit", marker = "sys_platform == \'linux\'" },\n'
-        "]\n",
+        + '  { path = "../cli-kit", marker = "sys_platform == \'darwin\'" },\n'
+        + '  { git = "https://github.com/me/cli-kit", marker = "sys_platform == \'linux\'" },\n'
+        + "]\n",
     )
     assert pinned(tmp_path) == {Name(Ecosystem.PYTHON, "cli-kit")}
 
@@ -325,7 +325,7 @@ def test_a_python_dependency_read_from_a_path_is_not_pinned(tmp_path: Path):
     pyproject(
         tmp_path,
         'dependencies = ["a", "b"]\n\n[tool.uv.sources]\n'
-        'a = { path = "../a", editable = true }\nb = { path = "../b" }\n',
+        + 'a = { path = "../a", editable = true }\nb = { path = "../b" }\n',
     )
     assert pinned(tmp_path) == set()
 
@@ -339,9 +339,9 @@ def test_optional_python_dependencies_and_dependency_groups_are_pinned_too(tmp_p
     pyproject(
         tmp_path,
         '\n[project.optional-dependencies]\nextra = ["a"]\n\n'
-        '[dependency-groups]\ndev = ["b", { include-group = "extra" }]\n\n'
-        '[tool.uv.sources]\na = { git = "https://example.com/a" }\n'
-        'b = { git = "https://example.com/b" }\n',
+        + '[dependency-groups]\ndev = ["b", { include-group = "extra" }]\n\n'
+        + '[tool.uv.sources]\na = { git = "https://example.com/a" }\n'
+        + 'b = { git = "https://example.com/b" }\n',
     )
     assert pinned(tmp_path) == {Name(Ecosystem.PYTHON, "a"), Name(Ecosystem.PYTHON, "b")}
 
@@ -421,7 +421,7 @@ FLAKE_LOCK = flake_lock(
 def test_each_input_of_a_flake_lock_from_git_is_pinned_but_not_from_a_path_or_the_registry(
     tmp_path: Path,
 ):
-    (tmp_path / "flake.lock").write_text(FLAKE_LOCK)
+    _ = (tmp_path / "flake.lock").write_text(FLAKE_LOCK)
     assert pinned(tmp_path) == {
         Name(Ecosystem.NIX, source)
         for source in ("github.com/me/kit", "example.com/me/rules", "gitlab.com/me/tools")

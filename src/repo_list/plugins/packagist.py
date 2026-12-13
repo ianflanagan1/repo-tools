@@ -9,6 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
 from cli_kit.outcome import Failure
 
@@ -53,6 +54,7 @@ class Packagist(Plugin):
     def __init__(self, vendor: str) -> None:
         self.vendor = vendor
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         """What Packagist lacks of the repository, if it is a package of the vendor's with an
         origin."""
@@ -70,6 +72,7 @@ class Packagist(Plugin):
             return [NotOnPackagist()]
         return [PackagistBehind(tuple(lacking))] if lacking else []
 
+    @override
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         if problems == [PackagistFailed()]:
             return True

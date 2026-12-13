@@ -6,6 +6,7 @@ The trunk is dimmed, as the expected case, so that any other branch stands out.
 """
 
 from dataclasses import dataclass
+from typing import override
 
 from repo_list.git import git
 from repo_list.plugin import Note, Problem
@@ -32,6 +33,7 @@ def assess(head: Head) -> list[Problem]:
 class Branch(Plugin):
     name = "branch"
 
+    @override
     def check(self, directory: Directory) -> list[Problem]:
         repo = directory.path
         branch = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False) or None
