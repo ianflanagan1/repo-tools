@@ -1699,6 +1699,20 @@ def test_a_go_upgrade_commits_go_mod_and_a_new_go_sum_and_asks_for_your_modules_
     )
 
 
+def test_go_mod_is_neither_checked_nor_upgraded_in_a_go_workspace(projects, fakes, repo_fix):
+    app = go_module(projects, "app", "\nrequire golang.org/x/text v1.0.0\n")
+    (app / ".gitignore").write_text("go.work\n")
+    git(app, "add", ".gitignore")
+    git(app, "commit", "--quiet", "--message", "Ignore go.work")
+    git(app, "push", "--quiet")
+    (app.parent / "shared.go.work").write_text("go 1.27\n")
+    (app / "go.work").symlink_to("../shared.go.work")
+    result = repo_fix()
+    assert not any("go get" in command for command in fakes.commands())
+    assert not any("go.mod" in line for line in result.listing)
+    assert git(app, "log", "-1", "--format=%s") == "Ignore go.work"
+
+
 def test_lock_files_of_several_ecosystems_are_upgraded_in_one_commit(projects, fakes, repo_fix):
     app = composer_app(projects, "app", **{"psr/log": "1.0.0"})
     (app / "go.mod").write_text("module github.com/me/app\n\nrequire golang.org/x/text v1.0.0\n")

@@ -18,6 +18,7 @@ are left so. Go's are never behind, as its module cache is shared, and fills as 
 
 Only lock files at the top of the repository count, and each tool runs from the project's devbox,
 but for Nix, which devbox itself runs on, so is the machine's own.
+A go.mod beside a go.work doesn't count, as the workspace builds from local modules instead.
 The upgrade check reads the network. It's skipped for a repository whose fetch failed, as nothing
 could be pushed there.
 """
@@ -268,7 +269,15 @@ def task_names(listing: str) -> set[str]:
 
 
 def _locked_ecosystems(repo: Path) -> list[Ecosystem]:
-    return [e for e in Ecosystem if (repo / ecosystems.lock_file(e)).is_file()]
+    """Each ecosystem with a lock file here, but Go in a workspace: a go.work, or a symlink to
+    one, puts local modules in place of what go.mod requires, which may not be published, so
+    there's nothing in go.mod to check or upgrade."""
+    in_workspace = (repo / "go.work").exists()
+    return [
+        e
+        for e in Ecosystem
+        if (repo / ecosystems.lock_file(e)).is_file() and not (e == Ecosystem.GO and in_workspace)
+    ]
 
 
 def _installed_behind(repo: Path, ecosystem: Ecosystem) -> bool:
