@@ -39,6 +39,7 @@ class PullRequestUnknown:
         return f"🔃 {self.git_host} couldn't say if {self.branch} has a pull request: {self.reason}"
 
 
+@final
 class Proposal(Plugin):
     name = "proposal"
     stage = Stage.AFTER_PUSH
@@ -52,14 +53,15 @@ class Proposal(Plugin):
         if target is None:
             return []
         branch, base, remote_repo = target
-        match remote_repo.open_for(branch):
+        answer = remote_repo.open_for(branch)
+        match answer:
             case True:
                 return []
             case False:
                 return [NoPullRequest(branch, base)]
             case Unknown(reason):
                 return [PullRequestUnknown(branch, git_hosts.title(remote_repo.git_host), reason)]
-            case _ as answer:
+            case _:
                 assert_never(answer)
 
     @override
@@ -72,12 +74,13 @@ class Proposal(Plugin):
             if not isinstance(problem, NoPullRequest):
                 continue
             title, body = proposal(branch, _subjects(directory, base, branch))
-            match remote_repo.open_draft(branch, base, title, body):
+            result = remote_repo.open_draft(branch, base, title, body)
+            match result:
                 case Opened(url):
                     log.done(f"Opened a draft pull request for {branch}", url)
                 case NotOpened(reason):
                     log.failed(f"Opening a pull request for {branch} failed", *reason)
-                case _ as result:
+                case _:
                     assert_never(result)
         return True
 

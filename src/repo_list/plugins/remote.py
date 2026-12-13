@@ -23,7 +23,7 @@ from git_default_branch import remote_to_ask
 from repo_list import git_hosts
 from repo_list.git import git
 from repo_list.git_hosts import ORIGIN, GitHost, LocalOnly, Origin, Visibility, git_host_at
-from repo_list.plugin import Badge, Problem, Slot
+from repo_list.plugin import Badge, Log, Problem, Slot
 from repo_list.remote_repos import RemoteRepo, Unknown, git_host_icon
 from repo_list.scan import SETTINGS, Directory, Plugin
 
@@ -142,6 +142,7 @@ def mismatch(expected: Origin | None, remotes: list[str], origin_url: str) -> Mi
             assert_never(expected)
 
 
+@final
 class Remote(Plugin):
     name = "remote"
 
@@ -171,6 +172,10 @@ class Remote(Plugin):
         if remote != ORIGIN:
             return [*found, *_shown(seen)]
         return [*about_origin(place.origin, place.visibility, git_host_at(url), seen), *found]
+
+    @override
+    def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
+        return True
 
 
 def about_origin(

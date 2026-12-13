@@ -14,7 +14,7 @@ BLANK = "  "
 
 def name(path: Path, colour: Style) -> str:
     """A path from the root, its parent grey and its last part bold."""
-    parent = "" if path.parent == Path(".") else f"{path.parent}/"
+    parent = "" if path.parent == Path() else f"{path.parent}/"
     return colour(GREY, parent) + colour(BOLD, path.name)
 
 
@@ -56,7 +56,7 @@ def notes(directory: Directory, colour: Style) -> str:
     )
 
 
-def show(root: Path, directories: list[Directory], clean_too: bool = False) -> int:
+def show(root: Path, directories: list[Directory], *, clean_too: bool) -> int:
     """Prints each directory needing attention by its path from root, then the total needing it.
 
     Clean directories are listed too if clean_too is set, and counted in the total either way.
@@ -67,13 +67,13 @@ def show(root: Path, directories: list[Directory], clean_too: bool = False) -> i
     path_width = max((width(str(f.path.relative_to(root))) for f in listed), default=0)
     any_badges = any(f.badges for f in listed)
     widths = slot_widths(listed)
-    notes_width = max((width(notes(f, Style(False))) for f in listed), default=0)
+    notes_width = max((width(notes(f, Style(enabled=False))) for f in listed), default=0)
     for directory in listed:
         path = directory.path.relative_to(root)
         mark = colour(RED, "✘") if directory.problems else colour(GREEN, "✔")
         columns = [name(path, colour) + " " * (path_width - width(str(path)))]
         if notes_width:
-            plain = notes(directory, Style(False))
+            plain = notes(directory, Style(enabled=False))
             columns.append(notes(directory, colour) + " " * (notes_width - width(plain)))
         problems = colour(YELLOW, "  ".join(p.describe() for p in directory.problems))
         columns.append(f"{mark} {problems}")

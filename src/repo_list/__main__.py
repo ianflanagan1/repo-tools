@@ -63,6 +63,7 @@ from cli_kit import cli, devbox, outcome
 
 from repo_list import ask_integration, ecosystems, plugins, report, scan
 from repo_tools import dependencies
+from repo_tools.dependencies import Name
 
 
 @final
@@ -110,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No repositories under {root}")
         return 0
     # repo-list only checks, so nothing it wires is ever announced.
-    pinned = set().union(*(dependencies.pinned(d.path) for d in directories))
+    pinned = set[Name]().union(*(dependencies.pinned(d.path) for d in directories))
     offering = dependencies.offering(d.path for d in directories)
     providers = ecosystems.providers(
         (d.path for d in directories), chosen, settings, pinned, offering

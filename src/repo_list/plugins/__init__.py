@@ -59,7 +59,7 @@ def built_in(
         Publish(wait_for_ci=wait_for_ci),
         Uncommitted(ClaudeCode(None, COMMIT_TIMEOUT_SECONDS, announce)),
         *(
-            [PrivateEmail(settings.private_emails, settings.check_bitbucket_emails)]
+            [PrivateEmail(settings.private_emails, check_bitbucket=settings.check_bitbucket_emails)]
             if settings.private_emails
             else []
         ),

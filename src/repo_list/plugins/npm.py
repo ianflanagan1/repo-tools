@@ -9,7 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import override
+from typing import final, override
 
 from cli_kit.outcome import Failure
 
@@ -47,6 +47,7 @@ class NpmFailed:
         return "🔴 npm check failed"
 
 
+@final
 class Npm(Plugin):
     name = "npm"
     stage = Stage.AFTER_PUSH
@@ -81,7 +82,8 @@ class Npm(Plugin):
                 return publish(directory, log) and wait(directory, (), log)
             case [NpmBehind(lacking)]:
                 return wait(directory, lacking, log)
-        return True
+            case _:
+                return True
 
 
 def package_name(repo: Path, scope: str) -> str | None:
@@ -96,7 +98,7 @@ def publish(directory: Directory, log: Log) -> bool:
     """Runs `npmjs publish` with the terminal, as npm asks for one-time passwords. Says whether
     it worked."""
     log.begin("Running `npmjs publish`, which asks here for npm's one-time passwords")
-    if subprocess.run([NPMJS, "publish", str(directory.path)]).returncode != 0:
+    if subprocess.run([NPMJS, "publish", str(directory.path)], check=False).returncode != 0:
         log.failed("npm publish failed")
         return False
     log.done("Published on npm")
@@ -107,7 +109,9 @@ def wait(directory: Directory, lacking: tuple[str, ...], log: Log) -> bool:
     """Runs `npmjs wait` until npm has every version tag, and logs what it waited for. Says
     whether it worked."""
     log.begin("Running `npmjs wait`, which waits until npm has every version tag")
-    result = subprocess.run([NPMJS, "wait", str(directory.path)], capture_output=True, text=True)
+    result = subprocess.run(
+        [NPMJS, "wait", str(directory.path)], capture_output=True, check=False, text=True
+    )
     if result.returncode != 0:
         log.failed("npm wait failed", *(result.stderr + result.stdout).strip().splitlines())
         return False

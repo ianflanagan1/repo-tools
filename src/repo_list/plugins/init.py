@@ -2,7 +2,7 @@
 `git init`, unless it holds repositories."""
 
 from dataclasses import dataclass
-from typing import override
+from typing import final, override
 
 from repo_list.git import git
 from repo_list.plugin import Log, Problem, Stage
@@ -17,6 +17,7 @@ class NotARepo:
         return "📁 not a git repository"
 
 
+@final
 class Init(Plugin):
     name = "init"
     stage = Stage.INIT

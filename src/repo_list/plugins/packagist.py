@@ -9,7 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import override
+from typing import final, override
 
 from cli_kit.outcome import Failure
 
@@ -47,6 +47,7 @@ class PackagistFailed:
         return "🐘 Packagist check failed"
 
 
+@final
 class Packagist(Plugin):
     name = "packagist"
     stage = Stage.AFTER_PUSH
@@ -99,7 +100,7 @@ def run(command: str, directory: Directory, done: str, log: Log) -> bool:
     waits = ", which waits until Packagist has what was pushed" if command == "update" else ""
     log.begin(f"Running `packagist {command}`{waits}")
     result = subprocess.run(
-        [PACKAGIST, command, str(directory.path)], capture_output=True, text=True
+        [PACKAGIST, command, str(directory.path)], capture_output=True, check=False, text=True
     )
     if result.returncode != 0:
         log.failed(

@@ -13,14 +13,20 @@ def git(repo: Path, *args: str, check: bool = True) -> str:
     """
     result = run(repo, *args)
     if check and result.returncode != 0:
-        raise subprocess.CalledProcessError(result.returncode, result.args, stderr=result.stderr)
+        raise subprocess.CalledProcessError(
+            result.returncode, ["git", "-C", str(repo), *args], stderr=result.stderr
+        )
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Runs git in repo, never stopping to ask for a password."""
     return subprocess.run(
-        ["git", "-C", str(repo), *args], capture_output=True, text=True, env=batch_env()
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        check=False,
+        text=True,
+        env=batch_env(),
     )
 
 

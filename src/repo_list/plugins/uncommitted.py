@@ -7,7 +7,7 @@ request nothing is committed on the trunk: it belongs on a branch.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never, override
+from typing import assert_never, final, override
 
 from cli_kit.models.agent import Agent, Failed, Finished, TimedOut
 
@@ -28,6 +28,7 @@ class UncommittedFiles:
         return f"📝 {count(self.files, 'uncommitted file')}"
 
 
+@final
 class Uncommitted(Plugin):
     name = "uncommitted"
     stage = Stage.COMMIT
@@ -52,10 +53,11 @@ class Uncommitted(Plugin):
         branch = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
         start = git(repo, "rev-parse", "--quiet", "--verify", "HEAD", check=False)
         place = directory.place
+        trunk = place.trunk if place else None
         by_pull_request = place and place.integration and place.integration.by_pull_request
         # A new repository's first commit goes on the trunk: there's nothing to open a pull
         # request against until it's there.
-        if by_pull_request and start and branch and branch == place.trunk:
+        if by_pull_request and start and branch and branch == trunk:
             log.failed(f"Not committing on {branch}: work goes on a branch, for a pull request")
             return False
         skill = Path(SKILLS).expanduser() / COMMIT_SKILL

@@ -6,10 +6,10 @@ The trunk is dimmed, as the expected case, so that any other branch stands out.
 """
 
 from dataclasses import dataclass
-from typing import override
+from typing import final, override
 
 from repo_list.git import git
-from repo_list.plugin import Note, Problem
+from repo_list.plugin import Log, Note, Problem
 from repo_list.scan import Directory, Plugin
 
 
@@ -30,6 +30,7 @@ def assess(head: Head) -> list[Problem]:
     return [Note(head.branch, quiet=head.branch == head.trunk)]
 
 
+@final
 class Branch(Plugin):
     name = "branch"
 
@@ -40,3 +41,7 @@ class Branch(Plugin):
         commit = git(repo, "rev-parse", "--quiet", "--short", "--verify", "HEAD", check=False)
         trunk = directory.place.trunk if directory.place else None
         return assess(Head(branch, commit, trunk))
+
+    @override
+    def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
+        return True

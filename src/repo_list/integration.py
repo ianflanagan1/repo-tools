@@ -181,7 +181,7 @@ type HeadProblem = BehindBase | Conflicts
 
 
 def assess_branch(
-    branch: Branch, integration: Integration, has_remote: bool
+    branch: Branch, integration: Integration, *, has_remote: bool
 ) -> list[BranchProblem]:
     """What needs attention about the branch.
 
@@ -189,14 +189,15 @@ def assess_branch(
     """
     found: list[BranchProblem] = []
     if has_remote and branch.unpushed:
-        match _role(branch, integration):
+        role = _role(branch, integration)
+        match role:
             case _Role.PUSHED:
                 found.append(Unpushed(branch.name, branch.unpushed))
             case _Role.PROTECTED_TRUNK:
                 found.append(OnTrunk(branch.name, branch.unpushed))
             case _Role.LANDED:
                 pass
-            case _ as role:
+            case _:
                 assert_never(role)
     if branch.behind:
         found.append(BehindUpstream(branch.name, branch.behind))
@@ -321,16 +322,17 @@ def integration_icon(integration: Integration | None) -> str:
 
 def branches_to_check(
     head: str | None,
-    is_main: bool,
     branches: Sequence[str],
     worktrees: Sequence[Worktree],
     trunk: str | None,
+    *,
+    is_main: bool,
 ) -> list[str]:
     """The branches a directory reports on: its own, once it has a commit, and in the main worktree
     every branch no worktree has checked out. The trunk comes first, so it's brought level
     before any branch is caught up with it, then the rest in name order."""
     checked_out = {w.branch for w in worktrees if w.branch and not w.prunable}
-    chosen = {head} if head in branches else set()
+    chosen: set[str] = {head} if head is not None and head in branches else set()
     if is_main:
         chosen |= {b for b in branches if b not in checked_out}
     return sorted(chosen, key=lambda b: (b != trunk, b))

@@ -9,7 +9,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import assert_never, override
+from typing import assert_never, final, override
 
 from repo_list import git_hosts
 from repo_list.git import git
@@ -38,11 +38,12 @@ class NoRemote:
         return "🔌 no remote"
 
 
+@final
 class Publish(Plugin):
     name = "publish"
     stage = Stage.PUBLISH
 
-    def __init__(self, wait_for_ci: bool) -> None:
+    def __init__(self, *, wait_for_ci: bool) -> None:
         self.wait_for_ci = wait_for_ci
 
     @override
@@ -71,7 +72,7 @@ class Publish(Plugin):
             f"Publishing on {git_hosts.title(git_host)} with `{name} publish`"
             + (", then waiting for CI" if self.wait_for_ci else "")
         )
-        result = subprocess.run(run, capture_output=True, text=True)
+        result = subprocess.run(run, capture_output=True, check=False, text=True)
         if result.returncode != 0:
             log.failed("Publish failed", *(result.stderr + result.stdout).strip().splitlines())
             return False

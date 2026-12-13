@@ -103,6 +103,7 @@ def proposal(branch: str, subjects: Sequence[str]) -> tuple[str, str]:
     return title, body
 
 
+@final
 class GitHub:
     git_host = GitHost.GITHUB
 
@@ -137,6 +138,7 @@ class GitHub:
             return NotOpened((NO_GH,))
 
 
+@final
 class Bitbucket:
     git_host = GitHost.BITBUCKET
 

@@ -77,7 +77,7 @@ from repo_list.fix_order import edges, fix_first
 from repo_list.plugin import Stage
 from repo_list.scan import ConfigInvalid, Directory, Plugin
 from repo_tools import dependencies
-from repo_tools.dependencies import Ecosystem
+from repo_tools.dependencies import Ecosystem, Name
 
 
 @final
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
 
     log = Log(Style.for_stream())
     pinned = {d.path: dependencies.pinned(d.path) for d in directories}
-    every_pinned = set().union(*pinned.values())
+    every_pinned = set[Name]().union(*pinned.values())
     offering = dependencies.offering(d.path for d in directories)
     active = plugins.built_in(
         chosen,
@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         print()
     scan.survey(directories, active, fetch_first=True)
     ask_integration.ask_unset(directories, root, active)
-    return report.show(root, directories)
+    return report.show(root, directories, clean_too=False)
 
 
 def in_fix_order(
@@ -198,8 +198,10 @@ def in_fix_order(
     for i in integration.fix_order(described, trunks):
         directory = directories[i]
         repos.setdefault(_repo(directory), []).append(directory)
-    called = {r: set().union(*(dependencies.names(d.path) for d in ds)) for r, ds in repos.items()}
-    pins = {r: set().union(*(pinned[d.path] for d in ds)) for r, ds in repos.items()}
+    called = {
+        r: set[Name]().union(*(dependencies.names(d.path) for d in ds)) for r, ds in repos.items()
+    }
+    pins = {r: set[Name]().union(*(pinned[d.path] for d in ds)) for r, ds in repos.items()}
     order = fix_first(list(repos), edges(called, pins))
     return (
         [directory for repo in order.keys for directory in repos[repo]],
@@ -213,6 +215,7 @@ def _repo(directory: Directory) -> Path:
     return directory.place.common_dir if directory.place else directory.path
 
 
+@final
 class Log:
     """Prints what was done to each directory in turn, under its path, which is printed only if
     something is.

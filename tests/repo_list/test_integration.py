@@ -66,31 +66,31 @@ BRANCHES = ["feature", "main", "parked", "spike"]
 
 
 def test_the_main_worktree_reports_its_own_branch_and_every_one_no_worktree_has():
-    found = branches_to_check("main", True, BRANCHES, WORKTREES, "main")
+    found = branches_to_check("main", BRANCHES, WORKTREES, "main", is_main=True)
     assert found == ["main", "parked", "spike"]
 
 
 def test_a_linked_worktree_reports_only_its_own_branch():
-    assert branches_to_check("feature", False, BRANCHES, WORKTREES, "main") == ["feature"]
+    assert branches_to_check("feature", BRANCHES, WORKTREES, "main", is_main=False) == ["feature"]
 
 
 def test_a_detached_linked_worktree_reports_no_branch():
-    assert branches_to_check(None, False, BRANCHES, WORKTREES, "main") == []
+    assert branches_to_check(None, BRANCHES, WORKTREES, "main", is_main=False) == []
 
 
 def test_a_branch_with_no_commits_yet_is_not_reported_as_there_is_nothing_on_it():
-    assert branches_to_check("main", True, [], [worktree("/a", "main")], "main") == []
+    assert branches_to_check("main", [], [worktree("/a", "main")], "main", is_main=True) == []
 
 
 def test_the_trunk_comes_first_so_it_is_brought_level_before_the_branches_on_it():
     worktrees = [worktree("/a", "spike"), worktree("/a-wt1", "feature")]
-    found = branches_to_check("spike", True, BRANCHES, worktrees, "main")
+    found = branches_to_check("spike", BRANCHES, worktrees, "main", is_main=True)
     assert found == ["main", "parked", "spike"]
 
 
 def test_the_branch_of_a_worktree_that_no_longer_exists_counts_as_checked_out_by_none():
     worktrees = [worktree("/a", "main"), Worktree(Path("/gone"), "feature", prunable=True)]
-    found = branches_to_check("main", True, BRANCHES, worktrees, "main")
+    found = branches_to_check("main", BRANCHES, worktrees, "main", is_main=True)
     assert found == ["main", "feature", "parked", "spike"]
 
 
@@ -110,7 +110,7 @@ def test_with_direct_integration_another_branch_reports_the_work_not_yet_landed_
 
 
 def test_with_direct_integration_a_branch_fully_landed_on_the_trunk_needs_nothing():
-    assert assess_branch(branch("feature", unpushed=0, unmerged=0), DIRECT, True) == []
+    assert assess_branch(branch("feature", unpushed=0, unmerged=0), DIRECT, has_remote=True) == []
 
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
@@ -120,7 +120,9 @@ def test_with_pr_integration_commits_on_the_trunk_belong_on_a_branch(integration
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
 def test_with_pr_integration_another_branch_reports_commits_to_push_and_to_pull(integration):
-    found = assess_branch(branch("feature", unpushed=2, behind=1, unmerged=3), integration, True)
+    found = assess_branch(
+        branch("feature", unpushed=2, behind=1, unmerged=3), integration, has_remote=True
+    )
     assert found == [Unpushed("feature", 2), BehindUpstream("feature", 1)]
 
 
@@ -135,7 +137,9 @@ def test_without_a_remote_nothing_is_unpushed_as_the_missing_remote_is_reported_
 
 @pytest.mark.parametrize("integration", [DIRECT, *PR_INTEGRATIONS])
 def test_with_the_trunk_unknown_every_branch_reports_commits_to_push_and_to_pull(integration):
-    found = assess_branch(branch("feature", trunk=None, unpushed=1, behind=2), integration, True)
+    found = assess_branch(
+        branch("feature", trunk=None, unpushed=1, behind=2), integration, has_remote=True
+    )
     assert found == [Unpushed("feature", 1), BehindUpstream("feature", 2)]
 
 

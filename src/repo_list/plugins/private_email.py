@@ -17,7 +17,7 @@ import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import override
+from typing import final, override
 
 from repo_list.git import git, in_progress, run
 from repo_list.git_hosts import GitHost, LocalOnly
@@ -44,11 +44,12 @@ class ShowsPrivate:
         return f"📧 {count(self.commits, 'commit')} on {self.branch} {verb} a private email"
 
 
+@final
 class PrivateEmail(Plugin):
     name = "private-email"
     stage = Stage.BEFORE_PUSH
 
-    def __init__(self, private: tuple[str, ...], check_bitbucket: bool) -> None:
+    def __init__(self, private: tuple[str, ...], *, check_bitbucket: bool) -> None:
         """private: the private emails, in lower case. check_bitbucket: whether a repository whose
         settings put origin on Bitbucket is checked."""
         self.private = private
@@ -67,7 +68,7 @@ class PrivateEmail(Plugin):
             problems.append(CommitsAsPrivate())
         branches = git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads")
         for branch in branches_to_check(
-            place.head, place.is_main, branches.splitlines(), place.worktrees, place.trunk
+            place.head, branches.splitlines(), place.worktrees, place.trunk, is_main=place.is_main
         ):
             shown = len(self._showing(repo, branch))
             if shown:

@@ -170,7 +170,7 @@ class Directory:
         return found
 
     @property
-    def notes(self) -> list[Problem]:
+    def notes(self) -> list[Note]:
         """What the plugins found that needs no attention, in their order, then whether Claude
         is working here, then whether repo-fix skips it."""
         return [
@@ -201,8 +201,9 @@ class Plugin(Protocol):
 
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         """Fixes what it can of problems, which its check has just found, logging what it did.
-        False stops repo-fix's work on the directory there."""
-        return True
+        False stops repo-fix's work on the directory there. A plugin that only checks, with no
+        stage, returns True, as repo-fix never runs its fix."""
+        ...
 
 
 def named_by(path: Path) -> tuple[Path, list[Directory]]:
@@ -223,7 +224,7 @@ def find(directory: Path) -> list[Directory]:
     Any other directory is a group, and is searched, whatever files it holds beside them, so a
     directory is never taken for a project by mistake. Hidden directories and symlinks are skipped.
     """
-    found = []
+    found: list[Directory] = []
     for child in sorted(directory.iterdir()):
         if child.name.startswith(".") or child.is_symlink() or not child.is_dir():
             continue
@@ -243,7 +244,7 @@ def _found_at(directory: Path) -> list[Directory]:
     return [Directory(directory, is_repo=False)]
 
 
-def survey(directories: list[Directory], plugins: list[Plugin], fetch_first: bool) -> None:
+def survey(directories: list[Directory], plugins: list[Plugin], *, fetch_first: bool) -> None:
     """Runs every plugin's check of each directory, in parallel, after fetching every repository
     if asked: once for all of its worktrees, as they share their remotes."""
     repos = [f for f in directories if f.is_repo]
@@ -252,13 +253,17 @@ def survey(directories: list[Directory], plugins: list[Plugin], fetch_first: boo
         if fetch_first:
             first: dict[Path | None, Path] = {}
             for repo, common in zip(repos, shared, strict=True):
-                _ = first.setdefault(common if common else repo.path, repo.path)
+                _ = first.setdefault(common or repo.path, repo.path)
             fetched = dict(zip(first, pool.map(fetch, first.values()), strict=True))
             for repo, common in zip(repos, shared, strict=True):
-                repo.fetched = fetched[common if common else repo.path]
+                repo.fetched = fetched[common or repo.path]
                 repo.fetch_failed = not repo.fetched
-        _ = list(pool.map(lambda directory: locate(directory), repos))
-        _ = list(pool.map(lambda directory: check_all(directory, plugins), directories))
+
+        def check_each(directory: Directory) -> None:
+            check_all(directory, plugins)
+
+        _ = list(pool.map(locate, repos))
+        _ = list(pool.map(check_each, directories))
     for repo in repos:
         if repo.place is None:
             repo.found = {}
@@ -333,7 +338,7 @@ def settings(source: Source, directory: Path) -> Settings | Invalid:
             pass
         case Missing():
             return Settings(integration=None, skip_fix=False, origin=None, visibility=None)
-        case Unlocatable():
+        case Unlocatable() | repo_settings.Invalid():
             return Invalid(" ".join((found.message, *found.details)))
         case _:
             assert_never(found)
@@ -354,12 +359,15 @@ def settings(source: Source, directory: Path) -> Settings | Invalid:
 
 def parse_worktrees(porcelain: str) -> list[Worktree]:
     """The worktrees `git worktree list --porcelain` lists, the main one first."""
-    worktrees = []
+    worktrees: list[Worktree] = []
     for block in porcelain.strip().split("\n\n"):
         lines = block.splitlines()
         if not lines or not lines[0].startswith("worktree "):
             continue
-        attributes = dict(line.partition(" ")[::2] for line in lines)
+        attributes: dict[str, str] = {}
+        for line in lines:
+            key, _, value = line.partition(" ")
+            attributes[key] = value
         branch = attributes.get("branch", "").removeprefix("refs/heads/") or None
         worktrees.append(Worktree(Path(attributes["worktree"]), branch, "prunable" in attributes))
     return worktrees
@@ -402,6 +410,7 @@ def fetch(repo: Path) -> bool:
         result = subprocess.run(
             ["git", "-C", str(repo), "fetch", "--quiet", "--all"],
             capture_output=True,
+            check=False,
             env=batch_env(),
             timeout=FETCH_TIMEOUT_SECONDS,
         )

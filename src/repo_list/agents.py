@@ -6,12 +6,13 @@ A file whose session's process has gone, as after a crash, is ignored, as is the
 runs repo-list or repo-fix itself.
 """
 
-import json
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import final
+
+from repo_tools.loose import as_table, json_value
 
 # The session records worktree-hooks writes: their directory and JSON fields.
 # COUPLED:claude-sessions: agents
@@ -37,13 +38,17 @@ def working(sessions: Sequence[Session], own: str | None) -> bool:
 def sessions(git_dir: Path) -> list[Session]:
     """The sessions the worktree-hooks plugin records in git_dir. A file that can't be read as
     one is skipped."""
-    found = []
+    found: list[Session] = []
     for file in sorted((git_dir / SESSIONS).glob("*.json")):
         try:
-            state = json.loads(file.read_text())
-        except (OSError, json.JSONDecodeError):
+            text = file.read_text()
+        except OSError:
             continue
-        if not isinstance(state, dict):
+        try:
+            state = as_table(json_value(text))
+        except ValueError:
+            continue
+        if state is None:
             continue
         pid = state.get("pid")
         alive = _running(pid) if isinstance(pid, int) else True

@@ -11,13 +11,13 @@ excludes, which needs its manifest changed.
 from collections.abc import Mapping, Set
 from dataclasses import dataclass
 from pathlib import Path
-from typing import override
+from typing import final, override
 
 from git_default_branch import default_branch
 
 from repo_list import ecosystems
 from repo_list.git import git
-from repo_list.plugin import Problem
+from repo_list.plugin import Log, Problem
 from repo_list.plugins.lock import on_direct_trunk
 from repo_list.scan import Directory, Plugin
 from repo_tools import dependencies, versions
@@ -44,6 +44,7 @@ class Behind:
         return f"🔗 {ecosystems.lock_file(self.ecosystem)} behind on {names}"
 
 
+@final
 class Dependants(Plugin):
     name = "dependants"
 
@@ -65,7 +66,7 @@ class Dependants(Plugin):
             path = repo / ecosystems.lock_file(ecosystem)
             if not path.is_file():
                 continue
-            upgrades = []
+            upgrades: list[Upgrade] = []
             for name, at in sorted(ecosystems.locked(ecosystem, path.read_text()).items()):
                 provider = self.providers.get(Name(ecosystem, name))
                 if provider is None or Name(ecosystem, name) in own:
@@ -76,6 +77,10 @@ class Dependants(Plugin):
             if upgrades:
                 found.append(Behind(ecosystem, tuple(upgrades)))
         return found
+
+    @override
+    def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
+        return True
 
 
 def _latest(ecosystem: Ecosystem, provider: Path) -> str | None:

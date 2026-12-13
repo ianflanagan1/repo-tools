@@ -23,7 +23,6 @@ The upgrade check reads the network. It's skipped for a repository whose fetch f
 could be pushed there.
 """
 
-import json
 import shlex
 import shutil
 import subprocess
@@ -31,7 +30,7 @@ import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import override
+from typing import final, override
 
 from repo_list import ecosystems
 from repo_list.git import git, in_progress, run
@@ -39,6 +38,7 @@ from repo_list.plugin import Log, Problem, Stage, count
 from repo_list.plugins.sync import gather, push_all
 from repo_list.scan import Directory, Plugin
 from repo_tools.dependencies import Ecosystem
+from repo_tools.loose import array, dig, json_value
 
 DEVBOX = "devbox"
 MESSAGE = "Upgrade the locked dependencies"
@@ -92,6 +92,7 @@ class LockCheckFailed:
         return f"{failed}: {self.reason}" if self.reason else failed
 
 
+@final
 class Lock(Plugin):
     name = "lock"
     stage = Stage.LOCK
@@ -232,10 +233,10 @@ def ready_to_commit(directory: Directory, doing: str, log: Log) -> bool:
 def in_devbox(repo: Path, *command: str) -> subprocess.CompletedProcess[str]:
     """Runs command from the project's devbox, in the project. What it wrote leaves out the line
     devbox adds when the command fails, so the command's own last line says why."""
-    devbox = [DEVBOX, "run", "--quiet", "--config", str(repo), "--"]
-    result = subprocess.run([*devbox, *command], cwd=repo, capture_output=True, text=True)
+    run_in_devbox = [DEVBOX, "run", "--quiet", "--config", str(repo), "--", *command]
+    result = subprocess.run(run_in_devbox, cwd=repo, capture_output=True, check=False, text=True)
     stderr = _without_devbox_failure(result.stderr)
-    return subprocess.CompletedProcess(result.args, result.returncode, result.stdout, stderr)
+    return subprocess.CompletedProcess(run_in_devbox, result.returncode, result.stdout, stderr)
 
 
 def _without_devbox_failure(said: str) -> str:
@@ -256,19 +257,17 @@ def _run_tool(
     machine's own, as it is."""
     if ecosystems.runs_in_devbox(ecosystem):
         return in_devbox(repo, *command)
-    return subprocess.run(command, cwd=repo, capture_output=True, text=True)
+    return subprocess.run(command, cwd=repo, capture_output=True, check=False, text=True)
 
 
 def task_names(listing: str) -> set[str]:
     """The name of each task in what `task --list-all --json` wrote, or none if it can't be
     parsed."""
     try:
-        tasks = json.loads(listing).get("tasks")
-    except (ValueError, AttributeError):
+        tasks = dig(json_value(listing), "tasks")
+    except ValueError:
         return set()
-    if not isinstance(tasks, list):
-        return set()
-    return {t["name"] for t in tasks if isinstance(t, dict) and isinstance(t.get("name"), str)}
+    return {name for task in array(tasks) if isinstance(name := dig(task, "name"), str)}
 
 
 def _locked_ecosystems(repo: Path) -> list[Ecosystem]:

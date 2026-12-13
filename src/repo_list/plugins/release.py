@@ -14,7 +14,7 @@ import subprocess
 from collections.abc import Set
 from dataclasses import dataclass
 from pathlib import Path
-from typing import override
+from typing import final, override
 
 from repo_list import ecosystems
 from repo_list.config import Config
@@ -42,6 +42,7 @@ class Unreleased:
         return f"🔖 {count(self.commits, 'commit')} since {self.since}"
 
 
+@final
 class Release(Plugin):
     name = "release"
     stage = Stage.RELEASE
@@ -87,7 +88,7 @@ class Release(Plugin):
             return False
         log.begin(f"Running `{Path(command).name} release {LEVEL}`")
         result = subprocess.run(
-            [command, "release", str(repo), LEVEL], capture_output=True, text=True
+            [command, "release", str(repo), LEVEL], capture_output=True, check=False, text=True
         )
         if result.returncode != 0:
             log.failed("Release failed", *(result.stderr + result.stdout).strip().splitlines())

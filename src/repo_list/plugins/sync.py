@@ -54,6 +54,7 @@ class Facts:
     has_remote: bool
 
 
+@final
 class Sync(Plugin):
     name = "sync"
     stage = Stage.SYNC
@@ -67,7 +68,7 @@ class Sync(Plugin):
         problems: list[Problem] = [
             problem
             for branch in facts.branches
-            for problem in assess_branch(branch, integration, facts.has_remote)
+            for problem in assess_branch(branch, integration, has_remote=facts.has_remote)
         ]
         if facts.head:
             problems.extend(assess_head(facts.head, integration))
@@ -109,7 +110,7 @@ def gather(directory: Directory) -> Facts:
     place = directory.place
     repo = directory.path
     if place is None:
-        return Facts([], {}, None, False)
+        return Facts([], {}, None, has_remote=False)
     remotes = git(repo, "remote").splitlines()
     refs = git(
         repo,
@@ -120,13 +121,15 @@ def gather(directory: Directory) -> Facts:
     known: dict[str, tuple[str, str]] = {}
     for line in refs.splitlines():
         # The output is stripped, which takes the empty fields off the end of the last line.
-        name, upstream, track = (line.split("\t") + ["", ""])[:3]
+        name, upstream, track = [*line.split("\t"), "", ""][:3]
         known[name] = (upstream, track)
 
     trunk = place.trunk
     trunk_ref = f"refs/heads/{trunk}" if trunk in known else None
-    branches = []
-    for name in branches_to_check(place.head, place.is_main, list(known), place.worktrees, trunk):
+    branches: list[Branch] = []
+    for name in branches_to_check(
+        place.head, list(known), place.worktrees, trunk, is_main=place.is_main
+    ):
         upstream, track = known[name]
         # Count commits on no remote, rather than ahead of the upstream, so that a branch
         # without an upstream is still checked.
@@ -148,7 +151,7 @@ def gather(directory: Directory) -> Facts:
             )
         )
     upstreams = {name: upstream for name, (upstream, _) in known.items()}
-    return Facts(branches, upstreams, _head(directory, remotes), bool(remotes))
+    return Facts(branches, upstreams, _head(directory, remotes), has_remote=bool(remotes))
 
 
 def _head(directory: Directory, remotes: list[str]) -> Head | None:
@@ -185,7 +188,7 @@ def do_pull(directory: Directory, pull: Pull, upstreams: dict[str, str], log: Lo
     upstream = upstreams.get(pull.branch, "")
     match pull:
         case FastForward(branch, here):
-            return fast_forward(directory, branch, here, upstream, log)
+            return fast_forward(directory, branch, upstream, log, here=here)
         case RebaseOnUpstream(branch):
             return replay(directory, Rebase(upstream, branch), log)
         case Diverged(branch):
@@ -195,7 +198,7 @@ def do_pull(directory: Directory, pull: Pull, upstreams: dict[str, str], log: Lo
             assert_never(pull)
 
 
-def fast_forward(directory: Directory, branch: str, here: bool, upstream: str, log: Log) -> bool:
+def fast_forward(directory: Directory, branch: str, upstream: str, log: Log, *, here: bool) -> bool:
     repo = directory.path
     if here:
         command = ["merge", "--quiet", "--ff-only", upstream]
