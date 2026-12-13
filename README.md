@@ -523,10 +523,10 @@ To add a command to `github`, `bitbucket`, `packagist` or `npmjs`, add a module 
 
 ## Development
 
-```sh
-devbox run -- task test   # pytest
-devbox run -- task lint   # ruff check and format
-devbox run -- task check  # lint, then test, failing on any problem
-```
+The tools, tasks and their settings come from python-preset-ianf-strict-2, which `pyproject.toml` takes as a dev dependency and `devbox.json` includes, both pinned to its release tag on GitHub.
 
-`tests/repo_tools` and `tests/repo_list` are kept apart because repo-list's `conftest.py` has autouse fixtures, which point HOME at a temporary directory and fake Packagist and npm. Tests use `--import-mode=importlib`, so test files in the two directories can share names; share test helpers through fixtures in `conftest.py`, not by importing it.
+Before each commit the hook runs `task pre-commit`: it applies ruff's fixes and formatting, then runs ruff, basedpyright, vulture, `uv audit` and the unit tests, and adds the fixers' changes to the commit. Stage everything first (`git add -A`): the hook refuses a commit that leaves changes unstaged or files untracked. `devbox run -- task check` is CI's version: it changes nothing, fails where a fixer would change a file, and runs the integration tests too. `devbox run -- task --list` lists the rest.
+
+`tests/repo_tools` and `tests/repo_list` are kept apart because repo-list's `conftest.py` has autouse fixtures, which point HOME at a temporary directory and fake Packagist and npm. Tests use `--import-mode=importlib`, so test files in the two directories can share names. Share test helpers through fixtures in `conftest.py`, not by importing it; the fakes those fixtures put in place live in the packages, in `repo_list.sample_projects` and `repo_tools.bitbucket.memory_workspace`, so that tests can import their types.
+
+To run parallel Claude Code sessions, each in its own worktree, start each with `task agent:start` from the repository root. That needs the agent-worktrees repository checked out at `~/projects/agent-worktrees`; the other tasks work without it. A slot copies the main checkout's `config.toml`. `task setup` links the commands only in the main checkout, never in an agent slot.
