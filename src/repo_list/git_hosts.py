@@ -9,11 +9,13 @@ visibility says who repo-fix publishes it for, public or private, which none can
 """
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never, final
 
 from repo_list.config import Invalid
+from repo_tools.loose import as_table, dig
 
 ORIGIN = "origin"
 
@@ -80,25 +82,27 @@ def git_host_at(url: str) -> GitHost | None:
     return None
 
 
-def origin_git_host_in(table: dict, where: str) -> Origin | Invalid | None:
+def origin_git_host_in(table: Mapping[str, object], where: str) -> Origin | Invalid | None:
     """Where the settings table puts origin, None when it names nothing, or what's wrong with its
     remotes.
 
     where says where the remotes are, for the message, such as
     ".config/ianf-repo-tools.toml: remotes".
     """
-    remotes = table.get("remotes")
-    if remotes is None:
+    found = table.get("remotes")
+    if found is None:
         return None
-    if not isinstance(remotes, dict):
+    remotes = as_table(found)
+    if remotes is None:
         return Invalid(f"{where} must be a table of remotes, such as [remotes.{ORIGIN}]")
     others = sorted(remotes.keys() - {ORIGIN})
     if others:
         return Invalid(f"{where} can only set {ORIGIN} for now, not {', '.join(others)}")
-    origin = remotes.get(ORIGIN)
-    if origin is None:
+    found = remotes.get(ORIGIN)
+    if found is None:
         return None
-    if not isinstance(origin, dict):
+    origin = as_table(found)
+    if origin is None:
         return Invalid(f"{where}.{ORIGIN} must be a table")
     unknown = sorted(origin.keys() - {"git-host", "visibility"})
     if unknown:
@@ -117,15 +121,13 @@ def origin_git_host_in(table: dict, where: str) -> Origin | Invalid | None:
     return GitHost(git_host)
 
 
-def origin_visibility_in(table: dict, where: str) -> Visibility | Invalid | None:
+def origin_visibility_in(table: Mapping[str, object], where: str) -> Visibility | Invalid | None:
     """Who the settings table publishes origin for, None when it doesn't say, or what's wrong with
     it. The rest of its remotes are origin_git_host_in's to check.
 
     where says where the remotes are, as for origin_git_host_in.
     """
-    remotes = table.get("remotes")
-    origin = remotes.get(ORIGIN) if isinstance(remotes, dict) else None
-    visibility = origin.get("visibility") if isinstance(origin, dict) else None
+    visibility = dig(table.get("remotes"), ORIGIN, "visibility")
     if visibility is None:
         return None
     if visibility not in set(Visibility):

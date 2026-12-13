@@ -7,8 +7,6 @@ new one gets a flag of its own and is among those --dependencies chooses.
 """
 
 import argparse
-import json
-import tomllib
 from collections.abc import Callable, Iterable, Sequence, Set
 from pathlib import Path, PurePosixPath
 from typing import assert_never
@@ -18,6 +16,7 @@ from repo_list import config
 from repo_list.config import Config
 from repo_tools import dependencies, versions
 from repo_tools.dependencies import Ecosystem, Name
+from repo_tools.loose import array, as_table, dig, json_value, table, toml_table
 
 DEPENDENCIES = "--dependencies"
 
@@ -57,13 +56,13 @@ def packages_of(ecosystem: Ecosystem) -> str:
 
 
 def add_flags(
-    parser: argparse.ArgumentParser, help: Callable[[Ecosystem], str], every: str
+    parser: argparse.ArgumentParser, describe: Callable[[Ecosystem], str], every: str
 ) -> None:
-    """Adds a flag for each ecosystem, with help(ecosystem) as its help, then --dependencies,
+    """Adds a flag for each ecosystem, with describe(ecosystem) as its help, then --dependencies,
     which chooses them all, with every as its help."""
     for ecosystem in Ecosystem:
         _ = parser.add_argument(
-            *flags(ecosystem), dest=ecosystem.value, action="store_true", help=help(ecosystem)
+            *flags(ecosystem), dest=ecosystem.value, action="store_true", help=describe(ecosystem)
         )
     _ = parser.add_argument(DEPENDENCIES, action="store_true", help=every)
 
@@ -267,11 +266,11 @@ def locked(ecosystem: Ecosystem, text: str) -> dict[str, str]:
     try:
         match ecosystem:
             case Ecosystem.COMPOSER:
-                return _composer_locked(json.loads(text))
+                return _composer_locked(json_value(text))
             case Ecosystem.NPM:
-                return _npm_locked(json.loads(text))
+                return _npm_locked(json_value(text))
             case Ecosystem.PYTHON:
-                return _uv_locked(tomllib.loads(text))
+                return _uv_locked(toml_table(text))
             case Ecosystem.GO:
                 return dependencies.go_requires(text)
             case Ecosystem.NIX:
@@ -279,7 +278,7 @@ def locked(ecosystem: Ecosystem, text: str) -> dict[str, str]:
                 return {i.source: i.rev for i in inputs if i.follows_branch}
             case _:
                 assert_never(ecosystem)
-    except (ValueError, tomllib.TOMLDecodeError):
+    except ValueError:
         return {}
 
 
@@ -437,9 +436,9 @@ def installed_behind(ecosystem: Ecosystem, lock: str, record: str) -> bool:
     try:
         match ecosystem:
             case Ecosystem.COMPOSER:
-                return _composer_installed(json.loads(record)) != _composer_locked(json.loads(lock))
+                return _composer_installed(json_value(record)) != _composer_locked(json_value(lock))
             case Ecosystem.NPM:
-                return _npm_installed_behind(json.loads(lock), json.loads(record))
+                return _npm_installed_behind(json_value(lock), json_value(record))
             case Ecosystem.PYTHON | Ecosystem.GO | Ecosystem.NIX:
                 return False
             case _:
@@ -461,37 +460,34 @@ def check_command(ecosystem: Ecosystem) -> list[str] | None:
 
 
 def _composer_locked(lock: object) -> dict[str, str]:
-    if not isinstance(lock, dict):
-        return {}
-    return {
-        package["name"].lower(): package["version"]
-        for section in ("packages", "packages-dev")
-        for package in _list(lock.get(section))
-        if isinstance(package, dict)
-        and isinstance(package.get("name"), str)
-        and isinstance(package.get("version"), str)
-    }
+    found: dict[str, str] = {}
+    for section in ("packages", "packages-dev"):
+        for package in array(dig(lock, section)):
+            name = dig(package, "name")
+            version = dig(package, "version")
+            if isinstance(name, str) and isinstance(version, str):
+                found[name.lower()] = version
+    return found
 
 
 _NODE_MODULES = "node_modules/"
 
 
 def _npm_locked(lock: object) -> dict[str, str]:
-    if not isinstance(lock, dict):
-        return {}
     found: dict[str, str] = {}
-    for path, package in _table(lock.get("packages")).items():
+    for path, package in table(dig(lock, "packages")).items():
         name = path.removeprefix(_NODE_MODULES)
         top_level = path.startswith(_NODE_MODULES) and _NODE_MODULES not in name
-        if top_level and isinstance(package, dict) and isinstance(package.get("version"), str):
-            found[name] = package["version"]
+        version = dig(package, "version")
+        if top_level and isinstance(version, str):
+            found[name] = version
     return found
 
 
 def _composer_installed(record: object) -> dict[str, str]:
     """What Composer's installed.json says is installed: a list of packages in Composer 1, or
     under "packages" in Composer 2."""
-    packages = record if isinstance(record, list) else _table(record).get("packages")
+    packages = [*array(record), *array(dig(record, "packages"))]
     return _composer_locked({"packages": packages})
 
 
@@ -499,16 +495,15 @@ def _npm_versions(text: str) -> dict[str, str]:
     """The version a package-lock.json's text locks each package at, by its path, such as
     node_modules/a/node_modules/b. One that can't be parsed locks nothing."""
     try:
-        lock = json.loads(text)
+        lock = json_value(text)
     except ValueError:
         return {}
-    return {
-        path: package["version"]
-        for path, package in _table(_table(lock).get("packages")).items()
-        if path.startswith(_NODE_MODULES)
-        and isinstance(package, dict)
-        and isinstance(package.get("version"), str)
-    }
+    found: dict[str, str] = {}
+    for path, package in table(dig(lock, "packages")).items():
+        version = dig(package, "version")
+        if path.startswith(_NODE_MODULES) and isinstance(version, str):
+            found[path] = version
+    return found
 
 
 def _npm_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
@@ -527,17 +522,18 @@ def _npm_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
 
 
 def _npm_installed_behind(lock: object, record: object) -> bool:
-    locked = _table(_table(lock).get("packages"))
-    installed = _table(_table(record).get("packages"))
-    for path, package in locked.items():
-        if not path.startswith(_NODE_MODULES) or not isinstance(package, dict):
+    locked = table(dig(lock, "packages"))
+    installed = table(dig(record, "packages"))
+    for path, value in locked.items():
+        package = as_table(value)
+        if not path.startswith(_NODE_MODULES) or package is None:
             continue
         optional = package.get("optional") or package.get("devOptional")
         there = installed.get(path)
         if there is None:
             if not optional:
                 return True
-        elif not isinstance(there, dict) or there.get("version") != package.get("version"):
+        elif as_table(there) is None or dig(there, "version") != package.get("version"):
             return True
     return any(path.startswith(_NODE_MODULES) and path not in locked for path in installed)
 
@@ -547,14 +543,14 @@ def _flake_revs(text: str) -> dict[str, str]:
     inputs too, or "" for one locked at none, as from a path. One that can't be parsed locks
     nothing."""
     try:
-        lock = _table(json.loads(text))
+        lock = table(json_value(text))
     except ValueError:
         return {}
     root = lock.get("root")
     return {
-        key: rev if isinstance(rev := _table(node.get("locked")).get("rev"), str) else ""
-        for key, node in _table(lock.get("nodes")).items()
-        if key != root and isinstance(node, dict)
+        key: rev if isinstance(rev := dig(node, "locked", "rev"), str) else ""
+        for key, node in table(lock.get("nodes")).items()
+        if key != root and as_table(node) is not None
     }
 
 
@@ -573,24 +569,14 @@ def _flake_changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
     ]
 
 
-def _uv_locked(lock: dict) -> dict[str, str]:
+def _uv_locked(lock: dict[str, object]) -> dict[str, str]:
     found: dict[str, str] = {}
-    for package in _list(lock.get("package")):
-        if not isinstance(package, dict) or not isinstance(package.get("name"), str):
-            continue
-        source = package.get("source")
-        url = source.get("git") if isinstance(source, dict) else None
-        if not isinstance(url, str):
+    for package in array(lock.get("package")):
+        name = dig(package, "name")
+        url = dig(package, "source", "git")
+        if not isinstance(name, str) or not isinstance(url, str):
             continue
         parts = urlsplit(url)
         if parts.fragment and not {"tag", "rev"} & parse_qs(parts.query).keys():
-            found[dependencies.normalise(package["name"])] = parts.fragment
+            found[dependencies.normalise(name)] = parts.fragment
     return found
-
-
-def _table(value: object) -> dict:
-    return value if isinstance(value, dict) else {}
-
-
-def _list(value: object) -> list:
-    return value if isinstance(value, list) else []

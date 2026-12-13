@@ -31,6 +31,14 @@ def as_table(value: object) -> dict[str, object] | None:
         return None
 
 
+def as_strings(value: object) -> list[str] | None:
+    """The value, when it's an array of strings, else None."""
+    try:
+        return msgspec.convert(value, type=list[str])
+    except msgspec.ValidationError:
+        return None
+
+
 def array(value: object) -> list[object]:
     """The value, when it's an array, else an empty one."""
     try:

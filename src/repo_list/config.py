@@ -6,7 +6,7 @@ takes its default.
 """
 
 import sys
-import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
@@ -15,6 +15,7 @@ from typing import final
 from cli_kit.models import Provider
 
 from repo_list.integration import Integration
+from repo_tools.loose import as_strings, as_table, toml_table
 
 NO_PROVIDER = "none"
 
@@ -59,26 +60,26 @@ def load(path: Path | None = None) -> Config:
     """The settings in path, by default the project's config.toml."""
     path = path or CONFIG
     try:
-        settings = tomllib.loads(path.read_text())
+        settings = toml_table(path.read_text())
     except FileNotFoundError:
         return Config()
-    except tomllib.TOMLDecodeError as error:
+    except ValueError as error:
         raise ConfigError(f"{path}: {error}") from None
 
-    packagist = settings.pop("packagist", {})
-    if not isinstance(packagist, dict):
+    packagist = as_table(settings.pop("packagist", {}))
+    if packagist is None:
         raise ConfigError(f"{path}: packagist must be a table")
-    bitbucket = settings.pop("bitbucket", {})
-    if not isinstance(bitbucket, dict):
+    bitbucket = as_table(settings.pop("bitbucket", {}))
+    if bitbucket is None:
         raise ConfigError(f"{path}: bitbucket must be a table")
-    description = settings.pop("description", {})
-    if not isinstance(description, dict):
+    description = as_table(settings.pop("description", {}))
+    if description is None:
         raise ConfigError(f"{path}: description must be a table")
-    npm = settings.pop("npm", {})
-    if not isinstance(npm, dict):
+    npm = as_table(settings.pop("npm", {}))
+    if npm is None:
         raise ConfigError(f"{path}: npm must be a table")
-    email = settings.pop("email", {})
-    if not isinstance(email, dict):
+    email = as_table(settings.pop("email", {}))
+    if email is None:
         raise ConfigError(f"{path}: email must be a table")
     unknown = [
         *settings.keys() - {"root"},
@@ -107,8 +108,8 @@ def load(path: Path | None = None) -> Config:
     scope = npm.get("scope", Config.npm_scope)
     if scope is not None and not (isinstance(scope, str) and scope.startswith("@")):
         raise ConfigError(f"{path}: npm.scope must start with @, such as @me")
-    private = email.get("private", [])
-    if not (isinstance(private, list) and all(isinstance(e, str) and "@" in e for e in private)):
+    private = as_strings(email.get("private", []))
+    if private is None or not all("@" in e for e in private):
         raise ConfigError(f"{path}: email.private must be a list of email addresses")
     check_bitbucket = email.get("check-bitbucket", Config.check_bitbucket_emails)
     if not isinstance(check_bitbucket, bool):
@@ -136,7 +137,7 @@ SCHEMA = (
 """The JSON Schema of the version of .config/ianf-repo-tools.toml repo-tools writes."""
 
 
-def integration_in(table: dict, where: str) -> Integration | Invalid | None:
+def integration_in(table: Mapping[str, object], where: str) -> Integration | Invalid | None:
     """The integration table names, None when it names none, or what's wrong with it.
 
     where says where the setting is, for the message, such as
@@ -151,7 +152,7 @@ def integration_in(table: dict, where: str) -> Integration | Invalid | None:
     return Integration(integration)
 
 
-def skip_fix_in(table: dict, where: str) -> bool | Invalid:
+def skip_fix_in(table: Mapping[str, object], where: str) -> bool | Invalid:
     """Whether table asks repo-fix to leave the repository alone, false when it doesn't say, or
     what's wrong with it.
 
