@@ -55,11 +55,11 @@ class Publish(Plugin):
         place = directory.place
         git_host = place.origin if place else None
         if not isinstance(git_host, GitHost):
-            log(False, f"Not published: choose a git host when asked, or set one in {SETTINGS}")
+            log.failed(f"Not published: choose a git host when asked, or set one in {SETTINGS}")
             return False
         visibility = place.visibility if place else None
         if visibility is None:
-            log(False, f"Not published: choose who can see it when asked, or set it in {SETTINGS}")
+            log.failed(f"Not published: choose who can see it when asked, or set it in {SETTINGS}")
             return False
         name = Path(command(git_host)).name
         run = [command(git_host), "publish", str(directory.path), *_flags(visibility)]
@@ -71,11 +71,11 @@ class Publish(Plugin):
         )
         result = subprocess.run(run, capture_output=True, text=True)
         if result.returncode != 0:
-            log(False, "Publish failed", *(result.stderr + result.stdout).strip().splitlines())
+            log.failed("Publish failed", *(result.stderr + result.stdout).strip().splitlines())
             return False
         # Its status line repeats what this one says.
         details = [line for line in result.stdout.splitlines() if not line.startswith("✅")]
-        log(True, "Published", *details)
+        log.done("Published", *details)
         return True
 
 

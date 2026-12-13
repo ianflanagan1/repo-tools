@@ -86,7 +86,7 @@ class Sync(Plugin):
         if facts.head and (action := plan_catch_up(facts.head, integration)):
             on_local_trunk = facts.head.base == place.trunk
             if on_local_trunk and (directory.trunk_update_failed or directory.trunk_stale):
-                log(False, f"Not catching up with {place.trunk}: updating it failed")
+                log.failed(f"Not catching up with {place.trunk}: updating it failed")
             else:
                 catch_up(directory, action, log)
 
@@ -187,7 +187,7 @@ def do_pull(directory: Directory, pull: Pull, upstreams: dict[str, str], log: Lo
         case RebaseOnUpstream(branch):
             return replay(directory, Rebase(upstream, branch), log)
         case Diverged(branch):
-            log(False, f"Not syncing {branch}: it has diverged from {upstream}")
+            log.failed(f"Not syncing {branch}: it has diverged from {upstream}")
             return False
         case _:
             assert_never(pull)
@@ -201,9 +201,9 @@ def fast_forward(directory: Directory, branch: str, here: bool, upstream: str, l
         command = ["fetch", "--quiet", ".", f"refs/remotes/{upstream}:refs/heads/{branch}"]
     result = run(repo, *command)
     if result.returncode == 0:
-        log(True, f"Fast-forwarded {branch} to {upstream}")
+        log.done(f"Fast-forwarded {branch} to {upstream}")
         return True
-    log(False, f"Fast-forward of {branch} failed", *result.stderr.strip().splitlines())
+    log.failed(f"Fast-forward of {branch} failed", *result.stderr.strip().splitlines())
     return False
 
 
@@ -226,14 +226,14 @@ def push(directory: Directory, action: Push, upstream: str, log: Log) -> bool:
         remotes = git(repo, "remote").splitlines()
         if len(remotes) != 1:
             choices = f"{len(remotes)} remotes to choose from"
-            log(False, f"Not pushing {branch}: it has no upstream, and {choices}")
+            log.failed(f"Not pushing {branch}: it has no upstream, and {choices}")
             return False
         result = run(repo, "push", "--quiet", "--set-upstream", remotes[0], branch)
         done = f"Pushed {branch} to {remotes[0]}, now its upstream"
     if result.returncode == 0:
-        log(True, done)
+        log.done(done)
         return True
-    log(False, f"Push of {branch} failed", *result.stderr.strip().splitlines())
+    log.failed(f"Push of {branch} failed", *result.stderr.strip().splitlines())
     return False
 
 
@@ -272,15 +272,15 @@ def replay(directory: Directory, action: Replay, log: Log) -> bool:
     repo = directory.path
     wording = _wording(action)
     if reason := _not_clean(directory):
-        log(False, f"Not {wording.doing}: {reason}")
+        log.failed(f"Not {wording.doing}: {reason}")
         return False
     result = run(repo, *wording.command)
     if result.returncode == 0:
-        log(True, wording.done)
+        log.done(wording.done)
         return True
     if in_progress(repo) is None:
         # It never started, as when a hook refuses it, so there's no conflict to handle.
-        log(False, f"{wording.noun} failed", *result.stderr.strip().splitlines())
+        log.failed(f"{wording.noun} failed", *result.stderr.strip().splitlines())
         return False
     return _on_conflict(directory, action, log)
 
@@ -290,7 +290,7 @@ def _on_conflict(directory: Directory, action: Replay, log: Log) -> bool:
     it's undone, leaving HEAD and the files as they were, for you."""
     wording = _wording(action)
     run(directory.path, wording.command[0], "--abort")
-    log(False, f"{wording.noun} stopped at a conflict, so it was undone")
+    log.failed(f"{wording.noun} stopped at a conflict, so it was undone")
     return False
 
 

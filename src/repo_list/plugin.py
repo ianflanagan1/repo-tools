@@ -82,8 +82,12 @@ class Badge:
 
 
 class Log(Protocol):
-    def __call__(self, ok: bool, line: str, *details: str) -> None:
-        """Shows one thing a fix did, or failed to do, with any details quoted under it."""
+    def done(self, line: str, *details: str) -> None:
+        """Shows one thing a fix did, with any details quoted under it."""
+        ...
+
+    def failed(self, line: str, *details: str) -> None:
+        """Shows one thing a fix failed to do, with any details quoted under it."""
         ...
 
     def begin(self, line: str) -> None:

@@ -155,13 +155,13 @@ def main(argv: list[str] | None = None) -> int:
             # dependency's may have pushed what this one's lock file can upgrade to.
             scan.check_all(directory, active)
         if directory.config_error:
-            log(False, ConfigInvalid(directory.config_error).describe())
+            log.failed(ConfigInvalid(directory.config_error).describe())
         elif directory.place and directory.place.skip_fix:
             if directory.problems:
-                log(False, f"Left alone: skip-fix is set in {scan.SETTINGS}")
+                log.failed(f"Left alone: skip-fix is set in {scan.SETTINGS}")
         elif directory.place and directory.place.claude_working:
             if directory.problems:
-                log(False, "Left alone: a Claude Code session is working here")
+                log.failed("Left alone: a Claude Code session is working here")
         else:
             fix(directory, AFTER_INIT, active, log)
         if common and log.started:
@@ -233,7 +233,13 @@ class Log:
         self.path = path
         self.started = False
 
-    def __call__(self, ok: bool, line: str, *details: str) -> None:
+    def done(self, line: str, *details: str) -> None:
+        self._show(line, details, ok=True)
+
+    def failed(self, line: str, *details: str) -> None:
+        self._show(line, details, ok=False)
+
+    def _show(self, line: str, details: tuple[str, ...], *, ok: bool) -> None:
         colour = self.colour
         self._header()
         line += ":" if details else ""

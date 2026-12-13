@@ -99,13 +99,12 @@ def run(command: str, directory: Directory, done: str, log: Log) -> bool:
         [PACKAGIST, command, str(directory.path)], capture_output=True, text=True
     )
     if result.returncode != 0:
-        log(
-            False,
+        log.failed(
             f"Packagist {command} failed",
             *(result.stderr + result.stdout).strip().splitlines(),
         )
         return False
     lines = result.stdout.splitlines()
     if any(line.startswith("✅") for line in lines):
-        log(True, done, *(line for line in lines if not line.startswith("✅")))
+        log.done(done, *(line for line in lines if not line.startswith("✅")))
     return True

@@ -164,7 +164,7 @@ class Lock(Plugin):
             if result.returncode != 0:
                 lock_file = ecosystems.lock_file(ecosystem)
                 details = (result.stderr + result.stdout).strip().splitlines()
-                log(False, f"{ecosystems.tool(ecosystem)} failed to upgrade {lock_file}", *details)
+                log.failed(f"{ecosystems.tool(ecosystem)} failed to upgrade {lock_file}", *details)
                 _restore(repo, _changed(repo, upgradable))
                 return False
             said[ecosystem] = result.stderr
@@ -192,9 +192,9 @@ class Lock(Plugin):
         body = ["--message", "\n".join(done)] if done else []
         committed = run(repo, "commit", "--quiet", "--message", MESSAGE, *body, "--", *changed)
         if committed.returncode != 0:
-            log(False, "Commit of the lock files failed", *committed.stderr.strip().splitlines())
+            log.failed("Commit of the lock files failed", *committed.stderr.strip().splitlines())
             return False
-        log(True, f"Committed {git(repo, 'log', '-1', '--format=%h %s')}", *done)
+        log.done(f"Committed {git(repo, 'log', '-1', '--format=%h %s')}", *done)
         return True
 
 
@@ -216,12 +216,12 @@ def ready_to_commit(directory: Directory, doing: str, log: Log) -> bool:
     branch isn't behind its upstream. Logs why not, as "Not {doing}: ..."."""
     repo = directory.path
     if operation := in_progress(repo):
-        log(False, f"Not {doing}: {operation} is in progress")
+        log.failed(f"Not {doing}: {operation} is in progress")
         return False
     facts = gather(directory)
     if behind := next((b for b in facts.branches if b.here and b.behind), None):
         upstream = facts.upstreams[behind.name]
-        log(False, f"Not {doing}: {behind.name} is behind {upstream}")
+        log.failed(f"Not {doing}: {behind.name} is behind {upstream}")
         return False
     return True
 
@@ -301,9 +301,9 @@ def _install(repo: Path, ecosystem: Ecosystem, log: Log) -> bool:
     result = _run_tool(repo, ecosystem, command)
     if result.returncode != 0:
         details = (result.stderr + result.stdout).strip().splitlines()
-        log(False, f"{ecosystems.tool(ecosystem)} failed to install {lock_file}", *details)
+        log.failed(f"{ecosystems.tool(ecosystem)} failed to install {lock_file}", *details)
         return False
-    log(True, f"Installed {lock_file}")
+    log.done(f"Installed {lock_file}")
     return True
 
 
@@ -318,7 +318,7 @@ def _passes_check(repo: Path, log: Log) -> bool:
     if result.returncode == 0:
         return True
     said = (result.stdout + result.stderr).strip().splitlines()[-CHECK_LINES_SHOWN:]
-    log(False, f"task {CHECK_TASK} failed after the upgrade, so it was undone", *said)
+    log.failed(f"task {CHECK_TASK} failed after the upgrade, so it was undone", *said)
     return False
 
 

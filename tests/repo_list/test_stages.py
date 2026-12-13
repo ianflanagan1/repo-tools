@@ -13,13 +13,27 @@ def surveyed(*plugins) -> Directory:
     return directory
 
 
+class _Logged:
+    """A log that keeps whether each line it's given was done, and the line."""
+
+    def __init__(self) -> None:
+        self.lines: list[tuple[bool, str]] = []
+
+    def done(self, line: str, *details: str) -> None:
+        self.lines.append((True, line))
+
+    def failed(self, line: str, *details: str) -> None:
+        self.lines.append((False, line))
+
+    def begin(self, line: str) -> None:
+        pass
+
+
 def run(directory: Directory, *plugins) -> list[tuple[bool, str]]:
     """Runs the fixes, returning what they logged."""
-    logged: list[tuple[bool, str]] = []
-    fix.fix(
-        directory, list(Stage), list(plugins), lambda ok, line, *details: logged.append((ok, line))
-    )
-    return logged
+    logged = _Logged()
+    fix.fix(directory, list(Stage), list(plugins), logged)
+    return logged.lines
 
 
 def fixes(calls: list[str]) -> list[str]:

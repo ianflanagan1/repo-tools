@@ -94,9 +94,9 @@ def publish(directory: Directory, log: Log) -> bool:
     it worked."""
     log.begin("Running `npmjs publish`, which asks here for npm's one-time passwords")
     if subprocess.run([NPMJS, "publish", str(directory.path)]).returncode != 0:
-        log(False, "npm publish failed")
+        log.failed("npm publish failed")
         return False
-    log(True, "Published on npm")
+    log.done("Published on npm")
     return True
 
 
@@ -106,12 +106,11 @@ def wait(directory: Directory, lacking: tuple[str, ...], log: Log) -> bool:
     log.begin("Running `npmjs wait`, which waits until npm has every version tag")
     result = subprocess.run([NPMJS, "wait", str(directory.path)], capture_output=True, text=True)
     if result.returncode != 0:
-        log(False, "npm wait failed", *(result.stderr + result.stdout).strip().splitlines())
+        log.failed("npm wait failed", *(result.stderr + result.stdout).strip().splitlines())
         return False
     lines = result.stdout.splitlines()
     if lacking and any(line.startswith("✅") for line in lines):
-        log(
-            True,
+        log.done(
             f"npm published {', '.join(lacking)}",
             *(line for line in lines if not line.startswith("✅")),
         )

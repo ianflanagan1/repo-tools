@@ -80,18 +80,18 @@ class Release(Plugin):
         url = git(repo, "config", "--get", "remote.origin.url", check=False)
         command = command_for(url)
         if command is None:
-            log(False, f"Not releasing: there's no release command for {url or 'no origin'}")
+            log.failed(f"Not releasing: there's no release command for {url or 'no origin'}")
             return False
         log.begin(f"Running `{Path(command).name} release {LEVEL}`")
         result = subprocess.run(
             [command, "release", str(repo), LEVEL], capture_output=True, text=True
         )
         if result.returncode != 0:
-            log(False, "Release failed", *(result.stderr + result.stdout).strip().splitlines())
+            log.failed("Release failed", *(result.stderr + result.stdout).strip().splitlines())
             return False
         # Its status line repeats what this one says.
         details = [line for line in result.stdout.splitlines() if not line.startswith("✅")]
-        log(True, "Released", *details)
+        log.done("Released", *details)
         return True
 
 

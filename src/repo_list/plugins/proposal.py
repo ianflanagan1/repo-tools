@@ -72,9 +72,9 @@ class Proposal(Plugin):
             title, body = proposal(branch, _subjects(directory, base, branch))
             match remote_repo.open_draft(branch, base, title, body):
                 case Opened(url):
-                    log(True, f"Opened a draft pull request for {branch}", url)
+                    log.done(f"Opened a draft pull request for {branch}", url)
                 case NotOpened(reason):
-                    log(False, f"Opening a pull request for {branch} failed", *reason)
+                    log.failed(f"Opening a pull request for {branch} failed", *reason)
                 case _ as result:
                     assert_never(result)
         return True

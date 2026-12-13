@@ -27,5 +27,5 @@ class Init(Plugin):
     def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
         git(directory.path, "init", "--quiet")
         directory.is_repo = True
-        log(True, "Initialised a git repository")
+        log.done("Initialised a git repository")
         return True

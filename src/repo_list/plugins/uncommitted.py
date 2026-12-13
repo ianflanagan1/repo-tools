@@ -45,7 +45,7 @@ class Uncommitted(Plugin):
         went in."""
         repo = directory.path
         if operation := in_progress(repo):
-            log(False, f"Not committing: {operation} is in progress")
+            log.failed(f"Not committing: {operation} is in progress")
             return False
         branch = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
         start = git(repo, "rev-parse", "--quiet", "--verify", "HEAD", check=False)
@@ -54,11 +54,11 @@ class Uncommitted(Plugin):
         # A new repository's first commit goes on the trunk: there's nothing to open a pull
         # request against until it's there.
         if by_pull_request and start and branch and branch == place.trunk:
-            log(False, f"Not committing on {branch}: work goes on a branch, for a pull request")
+            log.failed(f"Not committing on {branch}: work goes on a branch, for a pull request")
             return False
         skill = Path(SKILLS).expanduser() / COMMIT_SKILL
         if not (skill / "SKILL.md").is_file():
-            log(False, f"Not committing: no commit skill in {skill}")
+            log.failed(f"Not committing: no commit skill in {skill}")
             return False
 
         ended = self.agent.run(
@@ -71,7 +71,7 @@ class Uncommitted(Plugin):
             case Finished(said) | Failed(said):
                 pass
             case TimedOut(after_seconds):
-                log(False, f"Commit failed: claude took over {after_seconds // 60:.0f} minutes")
+                log.failed(f"Commit failed: claude took over {after_seconds // 60:.0f} minutes")
                 return False
             case _:
                 assert_never(ended)
@@ -81,23 +81,22 @@ class Uncommitted(Plugin):
         now_on = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False)
         if now_on != branch:
             left, now = branch or "a detached HEAD", now_on or "a detached HEAD"
-            log(False, f"Commit failed: it left {left} for {now}")
+            log.failed(f"Commit failed: it left {left} for {now}")
             return False
         head = git(repo, "rev-parse", "--quiet", "--verify", "HEAD", check=False)
         if start and head != start and not is_ancestor(repo, start, head):
             short = git(repo, "rev-parse", "--short", start)
-            log(
-                False,
+            log.failed(
                 f"Commit failed: it rewrote commits made before it; HEAD was at {short}",
             )
             return False
         if head and head != start:
             revisions = f"{start}..{head}" if start else head
             for line in git(repo, "log", "--reverse", "--format=%h %s", revisions).splitlines():
-                log(True, f"Committed {line}")
+                log.done(f"Committed {line}")
         if git(repo, "status", "--porcelain"):
             failed = "Commit left work uncommitted" if head != start else "Commit failed"
-            log(False, failed, *said.splitlines())
+            log.failed(failed, *said.splitlines())
             return False
         return True
 

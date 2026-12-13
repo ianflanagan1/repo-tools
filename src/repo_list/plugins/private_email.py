@@ -79,8 +79,7 @@ class PrivateEmail(Plugin):
             return True
         repo = directory.path
         if any(isinstance(p, CommitsAsPrivate) for p in problems):
-            log(
-                False,
+            log.failed(
                 "Not pushing: git commits here as a private email; set user.email for this"
                 " git host",
             )
@@ -88,8 +87,7 @@ class PrivateEmail(Plugin):
         head = directory.place.head
         for problem in problems:
             if isinstance(problem, ShowsPrivate) and problem.branch != head:
-                log(
-                    False,
+                log.failed(
                     f"Not pushing: {problem.branch} has commits showing a private email; check it"
                     " out and run repo-fix there",
                 )
@@ -100,15 +98,14 @@ class PrivateEmail(Plugin):
 
     def _rewrite(self, repo: Path, branch: str, log: Log) -> bool:
         if operation := in_progress(repo):
-            log(False, f"Not rewriting {branch}: {operation} is in progress")
+            log.failed(f"Not rewriting {branch}: {operation} is in progress")
             return False
         if git(repo, "status", "--porcelain"):
-            log(False, f"Not rewriting {branch}: it has uncommitted work")
+            log.failed(f"Not rewriting {branch}: it has uncommitted work")
             return False
         unpushed = [f"refs/heads/{branch}", "--not", "--remotes"]
         if int(git(repo, "rev-list", "--count", "--merges", *unpushed)):
-            log(
-                False,
+            log.failed(
                 f"Not pushing: {branch} has commits showing a private email among merges;"
                 " rewrite them yourself",
             )
@@ -140,12 +137,12 @@ class PrivateEmail(Plugin):
         rebased = run(repo, "rebase", "--quiet", "--exec", command, *onto)
         if rebased.returncode != 0:
             run(repo, "rebase", "--abort")
-            log(False, f"Rewriting {branch} failed:", *rebased.stderr.splitlines())
+            log.failed(f"Rewriting {branch} failed:", *rebased.stderr.splitlines())
             return False
         if self._showing(repo, branch):
-            log(False, f"Rewriting {branch} left commits showing a private email")
+            log.failed(f"Rewriting {branch} left commits showing a private email")
             return False
-        log(True, f"Rewrote {count(len(showing), 'commit')} on {branch} to show {email}")
+        log.done(f"Rewrote {count(len(showing), 'commit')} on {branch} to show {email}")
         return True
 
     def _showing(self, repo: Path, branch: str) -> list[str]:
