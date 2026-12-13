@@ -7,14 +7,18 @@ GitHub webhook secret, because GitHub stores it.
 import json
 import os
 import re
-import urllib.error
-import urllib.request
+from collections.abc import Mapping
 from dataclasses import dataclass
+from http import HTTPStatus
 from pathlib import Path
+from typing import final
 
 from cli_kit.credentials import Token
 from cli_kit.outcome import Failure
 from cli_kit.proc import output
+
+from repo_tools import web
+from repo_tools.loose import array, dig, json_value, table
 
 PACKAGIST = "https://packagist.org"
 # Composer's metadata, which is what installs see. The packages/<name>.json API is cached for
@@ -39,32 +43,20 @@ def package_url(package: str) -> str:
 
 
 def package_exists(package: str) -> bool:
-    try:
-        with urllib.request.urlopen(f"{package_url(package)}.json"):
-            return True
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return False
-        raise Failure(f"Packagist answered {error.code} when looking up {package}.") from None
+    response = web.get(f"{package_url(package)}.json", {})
+    if response.ok():
+        return True
+    if response.status == HTTPStatus.NOT_FOUND:
+        return False
+    raise Failure(f"Packagist answered {response.status} when looking up {package}.")
 
 
 def submit(repository_url: str) -> None:
     """Submits the package in the repository at repository_url, using the main token."""
     main = MAIN_TOKEN.read()
-    request = urllib.request.Request(
-        f"{PACKAGIST}/api/create-package",
-        data=json.dumps({"repository": {"url": repository_url}}).encode(),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {main.username}:{main.token}",
-        },
-        method="POST",
-    )
-    try:
-        urllib.request.urlopen(request).close()
-    except urllib.error.HTTPError as error:
-        body = error.read().decode(errors="replace").strip()
-        raise Failure("Packagist refused the submission.", body) from None
+    body = {"repository": {"url": repository_url}}
+    url = f"{PACKAGIST}/api/create-package"
+    _send("POST", url, body, f"{main.username}:{main.token}", "Packagist refused the submission.")
 
 
 def github_hook() -> tuple[str, str]:
@@ -76,57 +68,34 @@ def github_hook() -> tuple[str, str]:
 def repository(package: str) -> str | None:
     """The repository URL Packagist updates the package from, or None when it doesn't have it.
     Packagist's list is cached for up to five minutes."""
-    vendor = package.split("/")[0]
+    vendor = package.split("/", 1)[0]
     url = f"{PACKAGIST}/packages/list.json?vendor={vendor}&fields[]=repository"
-    try:
-        with urllib.request.urlopen(url) as response:
-            packages = json.load(response)["packages"]
-    except urllib.error.HTTPError as error:
-        raise Failure(
-            f"Packagist answered {error.code} when listing {vendor}'s packages."
-        ) from None
-    return packages.get(package, {}).get("repository") if isinstance(packages, dict) else None
+    response = web.get(url, {})
+    if not response.ok():
+        raise Failure(f"Packagist answered {response.status} when listing {vendor}'s packages.")
+    found = dig(json_value(response.body), "packages", package, "repository")
+    return found if isinstance(found, str) else None
 
 
 def edit_repository(package: str, repository_url: str) -> None:
     """Points the package at the repository at repository_url, using the main token."""
     main = MAIN_TOKEN.read()
-    request = urllib.request.Request(
-        f"{PACKAGIST}/api/packages/{package}",
-        data=json.dumps({"repository": repository_url}).encode(),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {main.username}:{main.token}",
-        },
-        method="PUT",
-    )
-    try:
-        urllib.request.urlopen(request).close()
-    except urllib.error.HTTPError as error:
-        body = error.read().decode(errors="replace").strip()
-        raise Failure("Packagist refused the new repository URL.", body) from None
+    body = {"repository": repository_url}
+    refused = "Packagist refused the new repository URL."
+    url = f"{PACKAGIST}/api/packages/{package}"
+    _send("PUT", url, body, f"{main.username}:{main.token}", refused)
 
 
 def update(package: str) -> None:
     """Asks Packagist to update the package from its repository, using the safe token. The
     update runs later, on Packagist's queue."""
     safe = SAFE_TOKEN.read()
-    request = urllib.request.Request(
-        f"{PACKAGIST}/api/update-package",
-        data=json.dumps({"repository": package_url(package)}).encode(),
-        headers={
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {safe.username}:{safe.token}",
-        },
-        method="POST",
-    )
-    try:
-        urllib.request.urlopen(request).close()
-    except urllib.error.HTTPError as error:
-        body = error.read().decode(errors="replace").strip()
-        raise Failure("Packagist refused the update.", body) from None
+    body = {"repository": package_url(package)}
+    url = f"{PACKAGIST}/api/update-package"
+    _send("POST", url, body, f"{safe.username}:{safe.token}", "Packagist refused the update.")
 
 
+@final
 @dataclass(frozen=True)
 class Offered:
     """What Packagist offers of a package for Composer to install."""
@@ -144,8 +113,10 @@ def offered(package: str) -> Offered | None:
     if tagged is None and dev is None:
         return None
     return Offered(
-        frozenset(v["version"] for v in _expand(tagged or [])),
-        frozenset(v["source"]["reference"] for v in _expand(dev or []) if "source" in v),
+        frozenset(str(v["version"]) for v in _expand(tagged or [])),
+        frozenset(
+            str(table(v["source"])["reference"]) for v in _expand(dev or []) if "source" in v
+        ),
     )
 
 
@@ -158,15 +129,18 @@ def lacks(package: str, directory: Path) -> list[str] | None:
     offer = offered(package)
     if offer is None:
         return None
-    lacking = []
+    lacking: list[str] = []
     for line in output(*_git(directory), "ls-remote", "--heads", "--tags", "origin").splitlines():
         commit, _, ref = line.partition("\t")
         if branch := _strip(ref, "refs/heads/"):
             if commit not in offer.commits:
                 lacking.append(branch)
-        elif (tag := _strip(ref, "refs/tags/")) and VERSION_TAG.match(tag):
-            if tag not in offer.versions:
-                lacking.append(tag)
+        elif (
+            (tag := _strip(ref, "refs/tags/"))
+            and VERSION_TAG.match(tag)
+            and tag not in offer.versions
+        ):
+            lacking.append(tag)
     return sorted(lacking)
 
 
@@ -186,26 +160,36 @@ def _git(directory: Path) -> tuple[str, ...]:
     return ("env", "GIT_TERMINAL_PROMPT=0", f"GIT_SSH_COMMAND={ssh}", "git", "-C", str(directory))
 
 
-def _p2(url: str) -> list[dict] | None:
+def _p2(url: str) -> list[dict[str, object]] | None:
     """The versions in a Composer metadata file, still minified, or None on a 404."""
-    request = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
     try:
-        with urllib.request.urlopen(request) as response:
-            files = json.load(response)["packages"]
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        raise Failure(f"Packagist answered {error.code} for {url}.") from None
-    except urllib.error.URLError as error:
-        raise Failure("Couldn't reach Packagist.", str(error.reason)) from None
-    return next(iter(files.values()), [])
+        response = web.get(url, {"Cache-Control": "no-cache"})
+    except OSError as error:
+        raise Failure("Couldn't reach Packagist.", str(error)) from None
+    if response.status == HTTPStatus.NOT_FOUND:
+        return None
+    if not response.ok():
+        raise Failure(f"Packagist answered {response.status} for {url}.")
+    files = table(json_value(response.body)).get("packages")
+    first = next(iter(table(files).values()), None)
+    return [table(version) for version in array(first)]
 
 
-def _expand(minified: list[dict]) -> list[dict]:
+def _expand(minified: list[dict[str, object]]) -> list[dict[str, object]]:
     """Composer's minified versions in full: each lists only the fields that differ from the
     version before it, with "__unset" for one it doesn't have."""
-    expanded, current = [], {}
+    expanded: list[dict[str, object]] = []
+    current: dict[str, object] = {}
     for version in minified:
         current = {k: v for k, v in (current | version).items() if v != "__unset"}
         expanded.append(current)
     return expanded
+
+
+def _send(method: str, url: str, body: Mapping[str, object], key: str, refused: str) -> None:
+    """Sends body to Packagist's API as JSON, signed in with key, username:token. Raises
+    Failure, with refused and Packagist's answer, when it refuses."""
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
+    response = web.deliver(web.Request(method, url, headers, json.dumps(body).encode()))
+    if not response.ok():
+        raise Failure(refused, response.body.decode(errors="replace").strip())

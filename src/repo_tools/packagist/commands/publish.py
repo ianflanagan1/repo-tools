@@ -1,7 +1,6 @@
 """packagist publish <dir>"""
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import final
@@ -12,6 +11,7 @@ from cli_kit.proc import output
 
 from repo_tools import clone
 from repo_tools.github import api as github
+from repo_tools.loose import json_value, table
 from repo_tools.packagist import api as packagist
 
 _DESCRIPTION = """\
@@ -86,12 +86,12 @@ def publish(directory: Path) -> Done | NothingToDo:
 def package_name(directory: Path) -> str:
     """The package name from the directory's composer.json."""
     try:
-        composer = json.loads((directory / "composer.json").read_text())
+        composer = json_value((directory / "composer.json").read_text())
     except FileNotFoundError:
         raise Precondition(f"No composer.json in {directory}.") from None
     except ValueError as error:
         raise Precondition("composer.json is not valid JSON.", str(error)) from None
-    name = composer.get("name") if isinstance(composer, dict) else None
+    name = table(composer).get("name")
     if not isinstance(name, str) or not name:
         raise Precondition("composer.json has no name.")
     return name

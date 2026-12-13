@@ -9,14 +9,15 @@ import json
 import os
 import pty
 import subprocess
-import urllib.error
-import urllib.request
+from http import HTTPStatus
 from pathlib import Path
 
 from cli_kit.outcome import Failure
 from cli_kit.proc import output
 
 from repo_tools import versions as version_tags
+from repo_tools import web
+from repo_tools.loose import array, as_table, json_value, table
 
 REGISTRY = "https://registry.npmjs.org"
 WEBSITE = "https://www.npmjs.com"
@@ -35,32 +36,31 @@ def escaped(package: str) -> str:
 
 def versions(package: str) -> frozenset[str] | None:
     """The versions npm has of the package, or None when it doesn't have the package."""
-    request = urllib.request.Request(
-        f"{REGISTRY}/{escaped(package)}",
-        headers={"Accept": "application/vnd.npm.install-v1+json", "Cache-Control": "no-cache"},
-    )
+    headers = {"Accept": "application/vnd.npm.install-v1+json", "Cache-Control": "no-cache"}
     try:
-        with urllib.request.urlopen(request) as response:
-            return frozenset(json.load(response).get("versions", {}))
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        raise Failure(f"npm answered {error.code} when looking up {package}.") from None
-    except urllib.error.URLError as error:
-        raise Failure("Couldn't reach npm.", str(error.reason)) from None
+        response = web.get(f"{REGISTRY}/{escaped(package)}", headers)
+    except OSError as error:
+        raise Failure("Couldn't reach npm.", str(error)) from None
+    if response.status == HTTPStatus.NOT_FOUND:
+        return None
+    if not response.ok():
+        raise Failure(f"npm answered {response.status} when looking up {package}.")
+    return frozenset(table(table(json_value(response.body)).get("versions", {})))
 
 
 def logged_in_as(directory: Path) -> str | None:
     """The npm user logged in for the directory's devbox, or None when nobody is."""
-    result = subprocess.run([*_npm(directory), "whoami"], capture_output=True, text=True)
+    result = subprocess.run(
+        [*_npm(directory), "whoami"], capture_output=True, text=True, check=False
+    )
     return result.stdout.strip() or None if result.returncode == 0 else None
 
 
 def has_two_factor(directory: Path) -> bool:
     """Whether the npm account logged in for the directory's devbox has two-factor
     authentication on, which npm needs to publish and to trust a workflow."""
-    profile = json.loads(output(*_npm(directory), "profile", "get", "--json"))
-    return bool(profile.get("tfa")) if isinstance(profile, dict) else False
+    profile = json_value(output(*_npm(directory), "profile", "get", "--json"))
+    return bool(table(profile).get("tfa"))
 
 
 def publish(directory: Path, version: str) -> None:
@@ -68,16 +68,17 @@ def publish(directory: Path, version: str) -> None:
     one-time password. package.json is given the version for the publish and put back after."""
     manifest = directory / "package.json"
     original = manifest.read_text()
-    stamped = json.loads(original) | {"version": version}
-    manifest.write_text(json.dumps(stamped, indent=2, ensure_ascii=False) + "\n")
+    stamped = table(json_value(original)) | {"version": version}
+    _ = manifest.write_text(json.dumps(stamped, indent=2, ensure_ascii=False) + "\n")
     try:
-        if subprocess.run([*_npm(directory), "publish", "--access", "public"]).returncode != 0:
+        command = [*_npm(directory), "publish", "--access", "public"]
+        if subprocess.run(command, check=False).returncode != 0:
             raise Failure("npm publish failed.", "npm's error is above.")
     finally:
-        manifest.write_text(original)
+        _ = manifest.write_text(original)
 
 
-def trusts(directory: Path, package: str) -> list[dict]:
+def trusts(directory: Path, package: str) -> list[dict[str, object]]:
     """The package's trusted publishers. npm may ask for a one-time password."""
     status, printed = _in_terminal(
         *_npm(directory), "trust", "list", package, "--json", "--no-progress"
@@ -102,35 +103,47 @@ def trust(directory: Path, package: str, repo: str) -> None:
         "--allow-publish",
         "--yes",
     ]
-    if subprocess.run(command).returncode != 0:
+    if subprocess.run(command, check=False).returncode != 0:
         raise Failure("npm trust failed.", "npm's error is above.")
 
 
-def parse_trusts(printed: str) -> list[dict]:
+def parse_trusts(printed: str) -> list[dict[str, object]]:
     """The configurations `npm trust list --json` printed: a JSON object for each, among
     whatever else the terminal showed, such as a one-time password prompt."""
-    decoder = json.JSONDecoder()
-    found = []
+    found: list[dict[str, object]] = []
     start = printed.find("{")
     while start != -1:
-        try:
-            value, end = decoder.raw_decode(printed, start)
-        except ValueError:
+        decoded = _object_at(printed, start)
+        if decoded is None:
             start = printed.find("{", start + 1)
             continue
-        if isinstance(value, dict):
-            found.append(value)
+        config, end = decoded
+        found.append(config)
         start = printed.find("{", end)
     return found
 
 
-def trusts_workflow(configs: list[dict], repo: str) -> bool:
+def _object_at(text: str, start: int) -> tuple[dict[str, object], int] | None:
+    """The JSON object that starts at start in text, and where it ends, or None when none does.
+    It ends at the first closing brace that makes the text from start one."""
+    end = text.find("}", start)
+    while end != -1:
+        try:
+            value = as_table(json_value(text[start : end + 1]))
+        except ValueError:
+            end = text.find("}", end + 1)
+            continue
+        return None if value is None else (value, end + 1)
+    return None
+
+
+def trusts_workflow(configs: list[dict[str, object]], repo: str) -> bool:
     """Whether one of configs trusts the repo's publish workflow to publish."""
     return any(
         config.get("type") == "github"
         and config.get("file") == WORKFLOW
         and str(config.get("repository", "")).lower() == repo.lower()
-        and "createPackage" in config.get("permissions", ["createPackage"])
+        and "createPackage" in array(config.get("permissions", ["createPackage"]))
         for config in configs
     )
 
@@ -170,7 +183,7 @@ def _npm(directory: Path) -> tuple[str, ...]:
 def _in_terminal(*args: str) -> tuple[int, str]:
     """Runs a command in a pseudo-terminal, so it can ask the user for a one-time password,
     showing everything it prints. Returns its exit status and what it printed."""
-    chunks = []
+    chunks: list[bytes] = []
 
     def read(fd: int) -> bytes:
         data = os.read(fd, 1024)

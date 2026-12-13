@@ -1,7 +1,6 @@
 """npmjs publish <dir>"""
 
 import argparse
-import json
 from pathlib import Path
 from typing import final
 
@@ -11,6 +10,7 @@ from cli_kit.proc import output
 
 from repo_tools import clone, versions
 from repo_tools.github import api as github
+from repo_tools.loose import as_table, json_value, table
 from repo_tools.npmjs import api as npm
 
 _DESCRIPTION = """\
@@ -148,7 +148,8 @@ def package_name(directory: Path) -> str:
 def repository(directory: Path) -> str:
     """The owner/name of the GitHub repo the directory's package.json names."""
     field = _package_json(directory).get("repository")
-    url = field.get("url") if isinstance(field, dict) else field
+    found = as_table(field)
+    url = field if found is None else found.get("url")
     if not isinstance(url, str) or not url:
         raise Precondition(
             "package.json names no repository.",
@@ -157,11 +158,11 @@ def repository(directory: Path) -> str:
     return github.repo_from_url(url.removesuffix("/"))
 
 
-def _package_json(directory: Path) -> dict:
+def _package_json(directory: Path) -> dict[str, object]:
     try:
-        manifest = json.loads((directory / "package.json").read_text())
+        manifest = json_value((directory / "package.json").read_text())
     except FileNotFoundError:
         raise Precondition(f"No package.json in {directory}.") from None
     except ValueError as error:
         raise Precondition("package.json is not valid JSON.", str(error)) from None
-    return manifest if isinstance(manifest, dict) else {}
+    return table(manifest)
