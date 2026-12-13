@@ -14,6 +14,8 @@ from repo_list.sample_projects import Npm, Packagist, Projects, Report
 from repo_tools.npmjs import api as npm_api
 from repo_tools.packagist import api as packagist_api
 
+pytestmark = pytest.mark.integration
+
 # --- A repository's state
 
 

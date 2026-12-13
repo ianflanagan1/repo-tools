@@ -12,6 +12,8 @@ from repo_list.git_hosts import GitHost, Visibility
 from repo_list.remote_repos import Unknown
 from repo_list.sample_projects import Projects, Report
 
+pytestmark = pytest.mark.integration
+
 
 @final
 class FakeRemoteRepo:

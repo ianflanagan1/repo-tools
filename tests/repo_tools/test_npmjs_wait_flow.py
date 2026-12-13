@@ -13,6 +13,8 @@ from repo_tools.npmjs import api as npm
 from repo_tools.npmjs.commands import wait as wait_module
 from repo_tools.npmjs.commands.wait import wait
 
+pytestmark = pytest.mark.integration
+
 
 @final
 class Npm:

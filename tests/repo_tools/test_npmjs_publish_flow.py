@@ -13,6 +13,8 @@ from repo_tools.github import api as github
 from repo_tools.npmjs import api as npm
 from repo_tools.npmjs.commands.publish import publish
 
+pytestmark = pytest.mark.integration
+
 
 @final
 class Services:

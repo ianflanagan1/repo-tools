@@ -4,7 +4,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from repo_list.sample_projects import Projects
+
+pytestmark = pytest.mark.integration
 
 REPO_LIST = Path(sys.prefix) / "bin" / "repo-list"
 REPO_FIX = Path(sys.prefix) / "bin" / "repo-fix"

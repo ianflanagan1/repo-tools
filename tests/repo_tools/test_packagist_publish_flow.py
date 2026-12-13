@@ -13,6 +13,8 @@ from repo_tools.github import api as github
 from repo_tools.packagist import api as packagist
 from repo_tools.packagist.commands.publish import publish
 
+pytestmark = pytest.mark.integration
+
 
 @final
 class Services:

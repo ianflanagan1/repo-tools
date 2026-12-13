@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.integration
+
 BIN = Path(sys.prefix) / "bin"
 COMMANDS = ["github", "bitbucket", "packagist", "npmjs"]
 

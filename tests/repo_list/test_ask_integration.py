@@ -3,9 +3,12 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from cli_kit.colour import BOLD, GREY, RESET, YELLOW
 
 from repo_list.sample_projects import Projects, Report, Terminal
+
+pytestmark = pytest.mark.integration
 
 SETTINGS = Path(".config") / "ianf-repo-tools.toml"
 SCHEMA = (

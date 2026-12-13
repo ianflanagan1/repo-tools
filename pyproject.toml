@@ -36,6 +36,7 @@ module-name = ["repo_tools", "repo_list"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--import-mode=importlib"]
+markers = ["integration: drives a whole command or flow over real git repositories, so it runs only in task test:all"]
 
 [tool.ruff]
 line-length = 100

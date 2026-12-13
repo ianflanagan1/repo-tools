@@ -14,6 +14,8 @@ from repo_tools.bitbucket import api
 from repo_tools.bitbucket.commands.publish import publish
 from repo_tools.bitbucket.memory_workspace import FakeBitbucket
 
+pytestmark = pytest.mark.integration
+
 
 def git(directory: Path, *args: str) -> str:
     return subprocess.run(

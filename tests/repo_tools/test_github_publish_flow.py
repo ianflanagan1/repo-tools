@@ -16,6 +16,8 @@ from repo_tools.github.__main__ import main
 from repo_tools.github.commands import publish as publish_module
 from repo_tools.github.commands.publish import publish
 
+pytestmark = pytest.mark.integration
+
 
 def git(directory: Path, *args: str) -> str:
     return subprocess.run(

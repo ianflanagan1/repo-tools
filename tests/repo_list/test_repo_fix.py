@@ -23,7 +23,7 @@ from repo_list.remote_repos import RemoteRepo
 from repo_list.sample_projects import Npm, Packagist, Projects, Terminal
 from repo_tools.loose import table
 
-pytestmark = pytest.mark.usefixtures("fakes")
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("fakes")]
 """Every test runs repo-fix with the fakes in place."""
 
 SETTINGS = Path(".config") / "ianf-repo-tools.toml"

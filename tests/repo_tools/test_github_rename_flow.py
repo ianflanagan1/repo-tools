@@ -12,6 +12,8 @@ from repo_tools.github import api as github
 from repo_tools.github.commands.rename import rename
 from repo_tools.packagist import api as packagist
 
+pytestmark = pytest.mark.integration
+
 
 def git(directory: Path, *args: str) -> str:
     return subprocess.run(

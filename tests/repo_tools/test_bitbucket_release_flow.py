@@ -9,6 +9,8 @@ from cli_kit.outcome import Done, NothingToDo, Precondition
 
 from repo_tools.bitbucket.commands.release import release
 
+pytestmark = pytest.mark.integration
+
 
 def git(directory: Path, *args: str) -> str:
     return subprocess.run(

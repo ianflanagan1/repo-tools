@@ -4,7 +4,11 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from repo_list.sample_projects import Projects, Report
+
+pytestmark = pytest.mark.integration
 
 SETTINGS = Path(".config") / "ianf-repo-tools.toml"
 ELSEWHERE = "though .config/ianf-repo-tools.toml puts it on GitHub"

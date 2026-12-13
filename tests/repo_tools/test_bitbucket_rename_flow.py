@@ -11,6 +11,8 @@ from repo_tools.bitbucket.commands.rename import rename
 from repo_tools.bitbucket.memory_workspace import FakeBitbucket
 from repo_tools.packagist import api as packagist
 
+pytestmark = pytest.mark.integration
+
 
 def git(directory: Path, *args: str) -> str:
     return subprocess.run(

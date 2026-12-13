@@ -13,6 +13,8 @@ from repo_tools.packagist import api as packagist
 from repo_tools.packagist.commands import update as update_module
 from repo_tools.packagist.commands.update import update
 
+pytestmark = pytest.mark.integration
+
 
 @final
 class Packagist:
