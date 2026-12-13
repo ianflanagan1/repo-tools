@@ -1,19 +1,15 @@
-"""What a plugin is: a check of each directory repo-list finds, and, optionally, a fix for what it
-finds, which repo-fix runs at the plugin's stage.
+"""What a plugin finds and when it fixes it. A plugin (see scan.Plugin) is a check of each
+directory repo-list finds, and, optionally, a fix for what it finds, which repo-fix runs at the
+plugin's stage.
 
 repo-list runs every plugin's check, in the order the plugins are given, and shows what each
 finds in that order. repo-fix runs the fixes stage by stage, so that work is committed before it
 is pushed, and pushed before other services are told about it.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Protocol
-
-if TYPE_CHECKING:
-    from repo_list.scan import Directory
+from typing import Protocol
 
 
 class Stage(Enum):
@@ -94,28 +90,6 @@ class Log(Protocol):
         """Shows that a step that can take a while, such as committing with Claude, is starting,
         so the wait isn't silent."""
         ...
-
-
-class Plugin(Protocol):
-    name: str
-    """Unique among the plugins."""
-    stage: Stage | None = None
-    """When repo-fix runs the fix, or None for a plugin that only checks."""
-    checks_directories: bool = False
-    """Whether the check also sees directories that aren't repositories."""
-
-    def check(self, directory: Directory) -> list[Problem]:
-        """What in the directory needs attention.
-
-        Raises CalledProcessError when git can't read the repository, which is then reported as
-        that alone.
-        """
-        ...
-
-    def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
-        """Fixes what it can of problems, which its check has just found, logging what it did.
-        False stops repo-fix's work on the directory there."""
-        return True
 
 
 def count(n: int, noun: str) -> str:

@@ -23,9 +23,9 @@ from git_default_branch import remote_to_ask
 from repo_list import git_hosts
 from repo_list.git import git
 from repo_list.git_hosts import ORIGIN, GitHost, LocalOnly, Origin, Visibility, git_host_at
-from repo_list.plugin import Badge, Plugin, Problem, Slot
+from repo_list.plugin import Badge, Problem, Slot
 from repo_list.remote_repos import RemoteRepo, Unknown, git_host_icon
-from repo_list.scan import SETTINGS, Directory
+from repo_list.scan import SETTINGS, Directory, Plugin
 
 NO_REMOTE = "🔌"
 LOCAL_ONLY = "💻"

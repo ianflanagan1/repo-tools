@@ -13,9 +13,9 @@ from typing import assert_never, final
 
 from repo_list import git_hosts
 from repo_list.git import git
-from repo_list.plugin import Log, Plugin, Problem, Stage
+from repo_list.plugin import Log, Problem, Stage
 from repo_list.remote_repos import NotOpened, Opened, RemoteRepo, Unknown, proposal
-from repo_list.scan import Directory
+from repo_list.scan import Directory, Plugin
 
 
 @final

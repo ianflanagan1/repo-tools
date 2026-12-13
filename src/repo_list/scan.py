@@ -8,7 +8,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import assert_never, final
+from typing import Protocol, assert_never, final
 
 import repo_settings
 from git_default_branch import default_branch
@@ -25,7 +25,7 @@ from repo_list.git_hosts import (
     origin_visibility_in,
 )
 from repo_list.integration import Integration, Worktree, integration_icon
-from repo_list.plugin import Badge, Note, Plugin, Problem, Slot
+from repo_list.plugin import Badge, Log, Note, Problem, Slot, Stage
 
 WORKERS = 8
 FETCH_TIMEOUT_SECONDS = 60
@@ -178,6 +178,31 @@ class Directory:
             *([WORKING] if self.place and self.place.claude_working else []),
             *([SKIPPED] if self.place and self.place.skip_fix else []),
         ]
+
+
+class Plugin(Protocol):
+    """A check of each directory found, and, optionally, a fix for what it finds, which repo-fix
+    runs at the plugin's stage (see plugin)."""
+
+    name: str
+    """Unique among the plugins."""
+    stage: Stage | None = None
+    """When repo-fix runs the fix, or None for a plugin that only checks."""
+    checks_directories: bool = False
+    """Whether the check also sees directories that aren't repositories."""
+
+    def check(self, directory: Directory) -> list[Problem]:
+        """What in the directory needs attention.
+
+        Raises CalledProcessError when git can't read the repository, which is then reported as
+        that alone.
+        """
+        ...
+
+    def fix(self, directory: Directory, problems: list[Problem], log: Log) -> bool:
+        """Fixes what it can of problems, which its check has just found, logging what it did.
+        False stops repo-fix's work on the directory there."""
+        return True
 
 
 def named_by(path: Path) -> tuple[Path, list[Directory]]:

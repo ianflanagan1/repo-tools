@@ -74,8 +74,8 @@ from cli_kit.colour import GREEN, GREY, RED, YELLOW, Style
 
 from repo_list import ask_git_host, ask_integration, ecosystems, integration, plugins, report, scan
 from repo_list.fix_order import edges, fix_first
-from repo_list.plugin import Plugin, Stage
-from repo_list.scan import ConfigInvalid, Directory
+from repo_list.plugin import Stage
+from repo_list.scan import ConfigInvalid, Directory, Plugin
 from repo_tools import dependencies
 from repo_tools.dependencies import Ecosystem
 

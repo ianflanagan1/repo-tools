@@ -16,9 +16,9 @@ from git_default_branch import default_branch
 
 from repo_list import ecosystems
 from repo_list.git import git
-from repo_list.plugin import Plugin, Problem
-from repo_list.plugins import lock
-from repo_list.scan import Directory
+from repo_list.plugin import Problem
+from repo_list.plugins.lock import on_direct_trunk
+from repo_list.scan import Directory, Plugin
 from repo_tools import dependencies, versions
 from repo_tools.dependencies import Ecosystem, Name
 
@@ -55,7 +55,7 @@ class Dependants(Plugin):
         """Each lock file, of the ecosystems chosen, that holds a package of yours at less than
         its latest, when the trunk is checked out here with direct integration."""
         repo = directory.path
-        if not lock.on_direct_trunk(directory):
+        if not on_direct_trunk(directory):
             return []
         own = dependencies.names(repo)
         found: list[Problem] = []

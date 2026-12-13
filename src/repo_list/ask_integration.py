@@ -17,7 +17,7 @@ from repo_settings import Assignment, Invalid, NewFile, Target, Unchanged, Unloc
 from repo_list import report, scan
 from repo_list.config import SCHEMA, Version
 from repo_list.integration import Integration
-from repo_list.plugin import Plugin
+from repo_list.scan import Plugin
 
 QUESTION = "How and where does work reach the trunk?"
 SKIP = "skip          leave it unset, and ask again next time"

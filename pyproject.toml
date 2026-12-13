@@ -10,7 +10,7 @@ github = "repo_tools.github.__main__:main"
 bitbucket = "repo_tools.bitbucket.__main__:main"
 packagist = "repo_tools.packagist.__main__:main"
 npmjs = "repo_tools.npmjs.__main__:main"
-repo-list = "repo_list:main"
+repo-list = "repo_list.__main__:main"
 repo-fix = "repo_list.fix:main"
 
 [tool.uv.sources]

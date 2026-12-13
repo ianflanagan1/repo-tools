@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 
 from repo_list.git import git
-from repo_list.plugin import Plugin, Problem, count
-from repo_list.scan import Directory
+from repo_list.plugin import Problem, count
+from repo_list.scan import Directory, Plugin
 
 
 @dataclass(frozen=True)

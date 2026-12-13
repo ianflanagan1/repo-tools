@@ -12,8 +12,8 @@ from typing import assert_never
 from cli_kit.models.agent import Agent, Failed, Finished, TimedOut
 
 from repo_list.git import git, in_progress, run
-from repo_list.plugin import Log, Plugin, Problem, Stage, count
-from repo_list.scan import Directory
+from repo_list.plugin import Log, Problem, Stage, count
+from repo_list.scan import Directory, Plugin
 
 COMMIT_SKILL = "ianf-commit"
 SKILLS = "~/.claude/skills"

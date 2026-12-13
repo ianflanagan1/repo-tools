@@ -30,9 +30,9 @@ from repo_list.ask_integration import write_setting
 from repo_list.git import git
 from repo_list.git_hosts import LOCAL_ONLY, ORIGIN, GitHost, LocalOnly, Origin, Visibility
 from repo_list.integration import Integration
-from repo_list.plugin import Plugin
 from repo_list.plugins import remote
 from repo_list.remote_repos import git_host_icon
+from repo_list.scan import Plugin
 
 QUESTION = f"Which git host should {ORIGIN} be published on?"
 KEEP_LOCAL = (

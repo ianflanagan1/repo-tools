@@ -26,10 +26,10 @@ import pytest
 from cli_kit import terminal as cli_terminal
 from cli_kit.colour import Style
 
-import repo_list
 from repo_list import config
-from repo_list.plugin import Log, Plugin, Problem, Stage
-from repo_list.scan import Directory
+from repo_list.__main__ import main as repo_list_main
+from repo_list.plugin import Log, Problem, Stage
+from repo_list.scan import Directory, Plugin
 from repo_tools.npmjs import api as npm_api
 from repo_tools.packagist import api as packagist_api
 
@@ -369,7 +369,7 @@ def run(capsys: pytest.CaptureFixture[str]):
     """Run repo-list with the given arguments and return its report."""
 
     def run(*args: str | Path) -> Report:
-        status = repo_list.main([str(a) for a in args])
+        status = repo_list_main([str(a) for a in args])
         listing, _, summary = capsys.readouterr().out.rstrip("\n").rpartition("\n\n")
         return Report(listing.splitlines(), summary, status)
 

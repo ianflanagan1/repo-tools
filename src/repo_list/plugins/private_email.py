@@ -21,8 +21,8 @@ from pathlib import Path
 from repo_list.git import git, in_progress, run
 from repo_list.git_hosts import GitHost, LocalOnly
 from repo_list.integration import branches_to_check
-from repo_list.plugin import Log, Plugin, Problem, Stage, count
-from repo_list.scan import Directory
+from repo_list.plugin import Log, Problem, Stage, count
+from repo_list.scan import Directory, Plugin
 
 
 @dataclass(frozen=True)

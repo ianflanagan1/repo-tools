@@ -7,7 +7,7 @@ import shutil
 import pytest
 from cli_kit.outcome import Failure
 
-import repo_list
+from repo_list.__main__ import main as repo_list_main
 from repo_tools.npmjs import api as npm_api
 from repo_tools.packagist import api as packagist_api
 
@@ -747,7 +747,7 @@ def test_columns_line_up_with_only_the_repositories_listed(projects, run):
 def test_when_all_are_clean_only_the_summary_is_shown(projects, capsys):
     projects.pushed_repo("a")
     projects.pushed_repo("b")
-    assert repo_list.main([]) == 0
+    assert repo_list_main([]) == 0
     assert capsys.readouterr().out == "✔ All 2 clean\n"
 
 

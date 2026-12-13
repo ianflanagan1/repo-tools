@@ -38,8 +38,8 @@ from repo_list.integration import (
     plan_pulls,
     plan_pushes,
 )
-from repo_list.plugin import Log, Plugin, Problem, Stage
-from repo_list.scan import Directory
+from repo_list.plugin import Log, Problem, Stage
+from repo_list.scan import Directory, Plugin
 
 
 @final

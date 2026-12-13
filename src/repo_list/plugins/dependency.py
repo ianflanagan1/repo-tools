@@ -9,8 +9,8 @@ Whose dependency it is doesn't matter here: the Packagist and npm checks judge t
 from collections.abc import Set
 from pathlib import Path
 
-from repo_list.plugin import Badge, Plugin, Problem, Slot
-from repo_list.scan import Directory
+from repo_list.plugin import Badge, Problem, Slot
+from repo_list.scan import Directory, Plugin
 from repo_tools import dependencies
 from repo_tools.dependencies import Name
 

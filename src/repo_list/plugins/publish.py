@@ -14,8 +14,8 @@ from typing import assert_never
 from repo_list import git_hosts
 from repo_list.git import git
 from repo_list.git_hosts import GitHost, LocalOnly, Visibility
-from repo_list.plugin import Log, Plugin, Problem, Stage
-from repo_list.scan import SETTINGS, Directory
+from repo_list.plugin import Log, Problem, Stage
+from repo_list.scan import SETTINGS, Directory, Plugin
 
 GITHUB = str(Path(sys.prefix) / "bin" / "github")
 BITBUCKET = str(Path(sys.prefix) / "bin" / "bitbucket")

@@ -13,8 +13,8 @@ from pathlib import Path
 from cli_kit.outcome import Failure
 
 from repo_list.git import git
-from repo_list.plugin import Log, Plugin, Problem, Stage
-from repo_list.scan import Directory
+from repo_list.plugin import Log, Problem, Stage
+from repo_list.scan import Directory, Plugin
 from repo_tools import dependencies
 from repo_tools.dependencies import ComposerPackage
 from repo_tools.packagist import api as packagist

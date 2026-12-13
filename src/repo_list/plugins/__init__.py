@@ -9,7 +9,6 @@ from cli_kit.models.claude_code import ClaudeCode
 
 from repo_list import remote_repos
 from repo_list.config import Config
-from repo_list.plugin import Plugin
 from repo_list.plugins.branch import Branch
 from repo_list.plugins.dependants import Dependants
 from repo_list.plugins.dependency import Dependency
@@ -26,6 +25,7 @@ from repo_list.plugins.remote import Remote
 from repo_list.plugins.stashes import Stashes
 from repo_list.plugins.sync import Sync
 from repo_list.plugins.uncommitted import COMMIT_TIMEOUT_SECONDS, Uncommitted
+from repo_list.scan import Plugin
 from repo_tools.dependencies import Ecosystem, Name
 
 

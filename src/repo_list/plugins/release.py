@@ -19,10 +19,10 @@ from repo_list import ecosystems
 from repo_list.config import Config
 from repo_list.git import git
 from repo_list.git_hosts import git_host_at
-from repo_list.plugin import Log, Plugin, Problem, Stage, count
-from repo_list.plugins import publish
+from repo_list.plugin import Log, Problem, Stage, count
 from repo_list.plugins.lock import on_direct_trunk
-from repo_list.scan import Directory
+from repo_list.plugins.publish import command as publish_command
+from repo_list.scan import Directory, Plugin
 from repo_tools import versions
 from repo_tools.dependencies import Ecosystem, Name
 
@@ -98,4 +98,4 @@ class Release(Plugin):
 def command_for(url: str) -> str | None:
     """The command that releases the repository at origin url, or None for a git host with none."""
     git_host = git_host_at(url)
-    return None if git_host is None else publish.command(git_host)
+    return None if git_host is None else publish_command(git_host)

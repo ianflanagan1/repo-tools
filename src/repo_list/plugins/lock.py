@@ -34,9 +34,9 @@ from pathlib import Path
 
 from repo_list import ecosystems
 from repo_list.git import git, in_progress, run
-from repo_list.plugin import Log, Plugin, Problem, Stage, count
-from repo_list.plugins import sync
-from repo_list.scan import Directory
+from repo_list.plugin import Log, Problem, Stage, count
+from repo_list.plugins.sync import gather, push_all
+from repo_list.scan import Directory, Plugin
 from repo_tools.dependencies import Ecosystem
 
 DEVBOX = "devbox"
@@ -128,7 +128,7 @@ class Lock(Plugin):
                 return False
             if not self._upgrade(directory.path, upgradable, log):
                 return False
-            if not sync.push_all(directory, place.integration, log):
+            if not push_all(directory, place.integration, log):
                 return False
         return all(_install(directory.path, e, log) for e in behind if e not in upgradable)
 
@@ -218,7 +218,7 @@ def ready_to_commit(directory: Directory, doing: str, log: Log) -> bool:
     if operation := in_progress(repo):
         log(False, f"Not {doing}: {operation} is in progress")
         return False
-    facts = sync.gather(directory)
+    facts = gather(directory)
     if behind := next((b for b in facts.branches if b.here and b.behind), None):
         upstream = facts.upstreams[behind.name]
         log(False, f"Not {doing}: {behind.name} is behind {upstream}")

@@ -8,8 +8,8 @@ The trunk is dimmed, as the expected case, so that any other branch stands out.
 from dataclasses import dataclass
 
 from repo_list.git import git
-from repo_list.plugin import Note, Plugin, Problem
-from repo_list.scan import Directory
+from repo_list.plugin import Note, Problem
+from repo_list.scan import Directory, Plugin
 
 
 @dataclass(frozen=True)
