@@ -2,7 +2,9 @@
 
 path is a repository, or a directory to search as repo-list does (default: root in config.toml,
 or ~/projects).
-Every repository is fetched first, once for all of its worktrees, and one that sets no
+Every repository is fetched first, once for all of its worktrees, and each directory that isn't
+a repository but should be is made one. Then every question is asked, before anything slow, so a
+run left alone needs no more answers but npm's one-time passwords: one that sets no
 integration is asked for one, as repo-list asks; one with no remote whose settings name no git
 host for origin is asked for that, and then, with a git host, who can see it, if they don't say;
 one whose origin is on GitHub or Bitbucket is asked, on its trunk, who can see it, if its
@@ -41,8 +43,9 @@ even when its dependency's fix failed. In each:
                          version tag that change more than lock files, or a package never
                          released, are released as the next patch version with `github release`
                          or `bitbucket release`
-  📁 not a repository    a directory with a devbox.json: initialised, asked for its integration,
-                         git host and visibility, then committed and published
+  📁 not a repository    a directory with a devbox.json: initialised before any directory is
+                         fixed, asked for its integration, git host and visibility with the
+                         others, then committed and published
   🐘 Packagist           with --packagist only, for a package of your vendor's, once released:
                          `packagist publish`, then `packagist update`, which waits until
                          Packagist has what was pushed
@@ -130,10 +133,10 @@ def main(argv: list[str] | None = None) -> int:
         wait_for_ci=not args.no_ci_wait,
     )
     scan.survey(directories, active, fetch_first=True)
+    fixed_any = initialise(directories, active, log, root)
     ask_integration.ask_unset(directories, root, active)
     ask_git_host.ask_unset(directories, root, active)
     ask_git_host.ask_published(directories, root, active)
-    fixed_any = False
     changed: set[Path] = set()
     fixed_names: set[dependencies.Name] = set()
     order, cycles = in_fix_order(directories, pinned)
@@ -156,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
             if directory.problems:
                 log(False, "Left alone: a Claude Code session is working here")
         else:
-            fix(directory, active, log, root)
+            fix(directory, AFTER_INIT, active, log)
         if common and log.started:
             changed.add(common)
         if log.started:
@@ -246,17 +249,37 @@ class Log:
             self.started = True
 
 
-def fix(directory: Directory, active: list[Plugin], log: Log, root: Path) -> None:
-    """Runs the fix of each plugin that found something in the directory, stage by stage.
+AFTER_INIT = [stage for stage in Stage if stage is not Stage.INIT]
+"""The stages each directory is fixed in, in turn, once every directory has been made a repository
+and asked what it needs."""
+
+
+def initialise(directories: list[Directory], active: list[Plugin], log: Log, root: Path) -> bool:
+    """Makes a repository of each directory that needs one, before any directory is fixed, and
+    checks it again. So it can be asked for its integration, git host and visibility with the
+    others, before the slow fixes, and its settings still go in with its first commit. Says
+    whether it made any."""
+    made_any = False
+    for directory in directories:
+        log.enter(directory.path.relative_to(root))
+        fix(directory, [Stage.INIT], active, log)
+        if log.started:
+            scan.locate(directory)
+            scan.check_all(directory, active)
+            made_any = True
+    return made_any
+
+
+def fix(directory: Directory, stages: list[Stage], active: list[Plugin], log: Log) -> None:
+    """Runs the fix of each plugin of the stages that found something in the directory, stage by
+    stage.
 
     Once a fix has run, each later plugin checks the directory again before its fix, as the fix may
     have changed what it finds: a commit leaves commits to push. A fix that fails stops the
-    directory there, and a directory git couldn't read is left alone. A directory just made a
-    repository is asked for its integration and git host before it's committed, so its settings
-    go in with its first commit.
+    directory there, and a directory git couldn't read is left alone.
     """
     changed = False
-    for stage in Stage:
+    for stage in stages:
         for plugin in (p for p in active if p.stage is stage):
             if directory.git_failed or (changed and not scan.check(directory, plugin)):
                 return
@@ -266,10 +289,6 @@ def fix(directory: Directory, active: list[Plugin], log: Log, root: Path) -> Non
             if not plugin.fix(directory, problems, log):
                 return
             changed = True
-        if stage is Stage.INIT and changed:
-            scan.locate(directory)
-            ask_integration.ask_unset([directory], root, active)
-            ask_git_host.ask_unset([directory], root, active)
 
 
 if __name__ == "__main__":

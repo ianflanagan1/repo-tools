@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from cli_kit import terminal as cli_terminal
 from cli_kit.models import claude_code
 
 from repo_list import fix, remote_repos
@@ -2087,16 +2088,15 @@ def test_a_directory_with_a_devbox_json_is_made_a_published_repository(
     assert result.summary == "✔ All 1 clean"
 
 
-def test_with_no_terminal_a_directory_made_a_repository_is_committed_but_not_published(
+def test_with_no_terminal_a_directory_made_a_repository_is_left_uncommitted_until_it_has_settings(
     projects, fakes, repo_fix
 ):
     notes = projects.devbox_project("notes")
     result = repo_fix()
-    assert result.progress[-1].startswith("  ✘ Not published:")
-    assert subjects(notes) == ["Fake commit"]
-    assert result.listing == [
-        "🔧 🔌    notes  main  ✘ 🔧 Set `integration` in .config/ianf-repo-tools.toml"
-    ]
+    assert result.progress[-1] == "  ✘ 🔧 Set `integration` in .config/ianf-repo-tools.toml"
+    assert (notes / ".git").is_dir()
+    assert fakes.calls("claude") == []
+    assert result.status == 1
 
 
 def test_the_integration_git_host_and_visibility_of_a_new_repository_are_asked_before_its_commit(
@@ -2113,6 +2113,26 @@ def test_the_integration_git_host_and_visibility_of_a_new_repository_are_asked_b
     committed = git(fakes.remote, "show", "HEAD:.config/ianf-repo-tools.toml")
     assert 'git-host = "github"\nvisibility = "private"' in committed
     assert result.summary == "✔ All 1 clean"
+
+
+def test_a_new_repository_is_asked_its_questions_before_any_repository_is_fixed(
+    projects, fakes, repo_fix, terminal, monkeypatch
+):
+    a = projects.pushed_repo("a")
+    projects.commit(a, "local")
+    projects.devbox_project("notes")
+    terminal.answer("direct", "github", "private")
+    pushed_when_asked: list[list[str]] = []
+
+    def choose(prompt: str, options: list[str]) -> int | None:
+        pushed_when_asked.append(subjects(projects.origin(a)))
+        return terminal.choose(prompt, options)
+
+    monkeypatch.setattr(cli_terminal, "choose", choose)
+    result = repo_fix()
+    assert pushed_when_asked == [["init"]] * 3
+    assert subjects(projects.origin(a)) == ["init", "local"]
+    assert result.summary == "✔ All 2 clean"
 
 
 def test_with_pr_integration_a_new_repository_s_first_commit_is_made_on_the_trunk(
