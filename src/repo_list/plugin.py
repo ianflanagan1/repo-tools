@@ -82,15 +82,15 @@ class Badge:
 
 
 class Log(Protocol):
-    def done(self, line: str, *details: str) -> None:
+    def done(self, line: str, /, *details: str) -> None:
         """Shows one thing a fix did, with any details quoted under it."""
         ...
 
-    def failed(self, line: str, *details: str) -> None:
+    def failed(self, line: str, /, *details: str) -> None:
         """Shows one thing a fix failed to do, with any details quoted under it."""
         ...
 
-    def begin(self, line: str) -> None:
+    def begin(self, line: str, /) -> None:
         """Shows that a step that can take a while, such as committing with Claude, is starting,
         so the wait isn't silent."""
         ...

@@ -14,7 +14,7 @@ from repo_tools.dependencies import Ecosystem, Name
 
 def parsed(*argv: str) -> ecosystems.EcosystemFlags:
     parser = argparse.ArgumentParser()
-    ecosystems.add_flags(parser, lambda e: "", "")
+    ecosystems.add_flags(parser, lambda _: "", "")
     return parser.parse_args(argv, namespace=ecosystems.EcosystemFlags())
 
 
@@ -55,7 +55,7 @@ def test_composer_and_npm_need_the_vendor_and_scope_they_are_judged_by():
 
 
 @pytest.mark.parametrize("ecosystem", [Ecosystem.PYTHON, Ecosystem.GO, Ecosystem.NIX])
-def test_python_go_and_nix_need_no_setting(ecosystem):
+def test_python_go_and_nix_need_no_setting(ecosystem: Ecosystem):
     assert ecosystems.missing_setting(ecosystem, Config()) is None
 
 
@@ -104,7 +104,7 @@ def test_changes_to_more_than_lock_files_are_released():
 @pytest.mark.parametrize(
     "lock_file", ["composer.lock", "package-lock.json", "uv.lock", "go.mod", "go.sum", "flake.lock"]
 )
-def test_changes_to_lock_files_alone_are_not_released(lock_file):
+def test_changes_to_lock_files_alone_are_not_released(lock_file: str):
     assert not ecosystems.needs_release([lock_file, f"tools/{lock_file}"])
 
 
@@ -171,11 +171,11 @@ def test_a_go_mod_holds_each_requirement_at_its_version():
     assert ecosystems.locked(Ecosystem.GO, go_mod) == {"github.com/me/kit": "v0.2.0"}
 
 
-def node(original: dict, rev: str) -> dict:
+def node(original: dict[str, str], rev: str) -> dict[str, object]:
     return {"original": original, "locked": {**original, "rev": rev}}
 
 
-def flake_lock(**nodes: dict) -> str:
+def flake_lock(**nodes: dict[str, object]) -> str:
     root = {"inputs": {name: name for name in nodes}}
     return json.dumps({"nodes": {**nodes, "root": root}, "root": "root", "version": 7})
 
@@ -190,7 +190,7 @@ def test_a_flake_lock_holds_each_input_following_a_git_branch_at_its_commit_by_i
 
 
 @pytest.mark.parametrize("ecosystem", list(Ecosystem))
-def test_a_lock_file_that_cannot_be_parsed_holds_nothing(ecosystem):
+def test_a_lock_file_that_cannot_be_parsed_holds_nothing(ecosystem: Ecosystem):
     assert ecosystems.locked(ecosystem, "{not a lock") == {}
 
 
@@ -198,7 +198,9 @@ def test_a_lock_file_that_cannot_be_parsed_holds_nothing(ecosystem):
 
 
 @pytest.mark.parametrize("ecosystem", [Ecosystem.COMPOSER, Ecosystem.NPM, Ecosystem.GO])
-def test_a_version_below_the_latest_tag_is_behind_whether_or_not_either_has_a_v(ecosystem):
+def test_a_version_below_the_latest_tag_is_behind_whether_or_not_either_has_a_v(
+    ecosystem: Ecosystem,
+):
     assert ecosystems.is_behind(ecosystem, "1.0.0", "v1.0.1")
     assert not ecosystems.is_behind(ecosystem, "v1.0.1", "1.0.1")
     assert not ecosystems.is_behind(ecosystem, "1.1.0", "v1.0.1")
@@ -213,7 +215,7 @@ def test_a_go_pseudo_version_is_never_behind():
 
 
 @pytest.mark.parametrize("ecosystem", [Ecosystem.PYTHON, Ecosystem.NIX])
-def test_a_commit_other_than_the_latest_is_behind(ecosystem):
+def test_a_commit_other_than_the_latest_is_behind(ecosystem: Ecosystem):
     assert ecosystems.is_behind(ecosystem, "0123abc", "89abcdef0123")
     assert not ecosystems.is_behind(ecosystem, "0123abc", "0123abcdef01")
 
@@ -422,7 +424,7 @@ def test_each_ecosystem_installs_what_its_lock_file_holds_without_changing_it():
 
 @pytest.mark.parametrize("ecosystem", [Ecosystem.GO, Ecosystem.NIX])
 def test_go_and_nix_install_into_a_shared_store_so_have_nothing_of_their_own_to_fall_behind(
-    ecosystem,
+    ecosystem: Ecosystem,
 ):
     assert ecosystems.install_dir(ecosystem) is None
 

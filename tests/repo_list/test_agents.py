@@ -21,7 +21,9 @@ def test_a_busy_session_whose_process_has_gone_is_not_working():
 
 def test_the_session_running_the_command_itself_is_not_counted():
     assert not working([Session("me", busy=True, alive=True)], own="me")
-    assert working([Session("me", busy=True, alive=True), Session("b", True, True)], own="me")
+    assert working(
+        [Session("me", busy=True, alive=True), Session("b", busy=True, alive=True)], own="me"
+    )
 
 
 def write(git_dir: Path, name: str, state: object) -> None:
@@ -33,12 +35,15 @@ def write(git_dir: Path, name: str, state: object) -> None:
 def test_the_sessions_are_read_from_their_files_in_the_git_directory(tmp_path: Path):
     write(tmp_path, "s1", {"pid": os.getpid(), "state": "busy"})
     write(tmp_path, "s2", {"pid": 2**22 + 12345, "state": "idle"})
-    assert sessions(tmp_path) == [Session("s1", True, True), Session("s2", False, False)]
+    assert sessions(tmp_path) == [
+        Session("s1", busy=True, alive=True),
+        Session("s2", busy=False, alive=False),
+    ]
 
 
 def test_a_file_without_a_pid_counts_as_running(tmp_path: Path):
     write(tmp_path, "s1", {"state": "busy"})
-    assert sessions(tmp_path) == [Session("s1", True, True)]
+    assert sessions(tmp_path) == [Session("s1", busy=True, alive=True)]
 
 
 def test_a_file_that_is_not_a_session_is_skipped(tmp_path: Path):

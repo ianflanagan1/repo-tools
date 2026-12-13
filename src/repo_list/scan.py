@@ -5,6 +5,7 @@ Shared by repo-list, which reports the problems, and repo-fix, which fixes them.
 """
 
 import subprocess
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -244,7 +245,7 @@ def _found_at(directory: Path) -> list[Directory]:
     return [Directory(directory, is_repo=False)]
 
 
-def survey(directories: list[Directory], plugins: list[Plugin], *, fetch_first: bool) -> None:
+def survey(directories: list[Directory], plugins: Sequence[Plugin], *, fetch_first: bool) -> None:
     """Runs every plugin's check of each directory, in parallel, after fetching every repository
     if asked: once for all of its worktrees, as they share their remotes."""
     repos = [f for f in directories if f.is_repo]
@@ -381,7 +382,7 @@ def common_dir(repo: Path) -> Path | None:
         return None
 
 
-def check_all(directory: Directory, plugins: list[Plugin]) -> None:
+def check_all(directory: Directory, plugins: Sequence[Plugin]) -> None:
     """Sets what each plugin finds in the directory, in the plugins' order."""
     directory.found = {}
     directory.git_failed = False

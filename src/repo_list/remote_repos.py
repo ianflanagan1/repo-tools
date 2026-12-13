@@ -45,7 +45,7 @@ class RemoteRepo(Protocol):
         """Who can see the repository, or why the git host couldn't say."""
         ...
 
-    def open_for(self, branch: str) -> bool | Unknown:
+    def open_for(self, branch: str, /) -> bool | Unknown:
         """Whether branch has a pull request open, or why the git host couldn't say."""
         ...
 

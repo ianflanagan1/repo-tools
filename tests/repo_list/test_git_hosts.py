@@ -19,7 +19,7 @@ WHERE = ".config/ianf-repo-tools.toml: remotes"
         ("https://me@bitbucket.org/me/a.git", GitHost.BITBUCKET),
     ],
 )
-def test_a_git_host_is_told_by_its_domain_in_ssh_or_https_form(url, git_host):
+def test_a_git_host_is_told_by_its_domain_in_ssh_or_https_form(url: str, git_host: GitHost):
     assert git_host_at(url) is git_host
 
 
@@ -33,7 +33,7 @@ def test_a_git_host_is_told_by_its_domain_in_ssh_or_https_form(url, git_host):
         "",
     ],
 )
-def test_another_host_or_a_path_is_on_no_git_host(url):
+def test_another_host_or_a_path_is_on_no_git_host(url: str):
     assert git_host_at(url) is None
 
 
@@ -42,7 +42,7 @@ def test_settings_with_no_remotes_put_origin_on_no_git_host():
 
 
 @pytest.mark.parametrize("git_host", list(GitHost))
-def test_the_git_host_of_origin_is_read_from_its_table(git_host):
+def test_the_git_host_of_origin_is_read_from_its_table(git_host: GitHost):
     table = {"remotes": {"origin": {"git-host": git_host.value}}}
     assert origin_git_host_in(table, WHERE) is git_host
 
@@ -72,5 +72,5 @@ def test_a_git_host_of_none_keeps_origin_local_only():
         ),
     ],
 )
-def test_remotes_that_cant_be_used_say_what_is_wrong(remotes, message):
+def test_remotes_that_cant_be_used_say_what_is_wrong(remotes: object, message: str):
     assert origin_git_host_in({"remotes": remotes}, WHERE) == Invalid(message)

@@ -2,6 +2,7 @@
 about them, and what repo-fix does about it, in each integration."""
 
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 import pytest
 
@@ -35,23 +36,42 @@ DIRECT = Integration.DIRECT
 PR_INTEGRATIONS = [Integration.PR_REBASE, Integration.PR_MERGE]
 
 
-def branch(name: str = "main", **facts) -> Branch:
+class BranchFacts(TypedDict, total=False):
+    here: bool
+    trunk: bool | None
+    has_upstream: bool
+    unpushed: int
+    behind: int
+    unmerged: int
+
+
+def branch(name: str = "main", **facts: Unpack[BranchFacts]) -> Branch:
     """A branch level with its upstream and trunk, checked out in this directory; main is the
     trunk."""
-    defaults = dict(
-        here=True,
-        trunk=name == "main",
-        has_upstream=True,
-        unpushed=0,
-        behind=0,
-        unmerged=0,
+    return Branch(
+        name,
+        here=facts.get("here", True),
+        trunk=facts.get("trunk", name == "main"),
+        has_upstream=facts.get("has_upstream", True),
+        unpushed=facts.get("unpushed", 0),
+        behind=facts.get("behind", 0),
+        unmerged=facts.get("unmerged", 0),
     )
-    return Branch(name, **{**defaults, **facts})
 
 
-def head(name: str | None = "feature", **facts) -> Head:
-    defaults = dict(base="main", behind_base=0, conflicts=False)
-    return Head(name, **{**defaults, **facts})
+class HeadFacts(TypedDict, total=False):
+    base: str
+    behind_base: int
+    conflicts: bool
+
+
+def head(name: str | None = "feature", **facts: Unpack[HeadFacts]) -> Head:
+    return Head(
+        name,
+        base=facts.get("base", "main"),
+        behind_base=facts.get("behind_base", 0),
+        conflicts=facts.get("conflicts", False),
+    )
 
 
 # --- Which branches a directory reports on
@@ -114,12 +134,14 @@ def test_with_direct_integration_a_branch_fully_landed_on_the_trunk_needs_nothin
 
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
-def test_with_pr_integration_commits_on_the_trunk_belong_on_a_branch(integration):
+def test_with_pr_integration_commits_on_the_trunk_belong_on_a_branch(integration: Integration):
     assert assess_branch(branch(unpushed=1), integration, has_remote=True) == [OnTrunk("main", 1)]
 
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
-def test_with_pr_integration_another_branch_reports_commits_to_push_and_to_pull(integration):
+def test_with_pr_integration_another_branch_reports_commits_to_push_and_to_pull(
+    integration: Integration,
+):
     found = assess_branch(
         branch("feature", unpushed=2, behind=1, unmerged=3), integration, has_remote=True
     )
@@ -128,7 +150,7 @@ def test_with_pr_integration_another_branch_reports_commits_to_push_and_to_pull(
 
 @pytest.mark.parametrize("integration", [DIRECT, *PR_INTEGRATIONS])
 def test_without_a_remote_nothing_is_unpushed_as_the_missing_remote_is_reported_instead(
-    integration,
+    integration: Integration,
 ):
     assert (
         assess_branch(branch(unpushed=2, has_upstream=False), integration, has_remote=False) == []
@@ -136,7 +158,9 @@ def test_without_a_remote_nothing_is_unpushed_as_the_missing_remote_is_reported_
 
 
 @pytest.mark.parametrize("integration", [DIRECT, *PR_INTEGRATIONS])
-def test_with_the_trunk_unknown_every_branch_reports_commits_to_push_and_to_pull(integration):
+def test_with_the_trunk_unknown_every_branch_reports_commits_to_push_and_to_pull(
+    integration: Integration,
+):
     found = assess_branch(
         branch("feature", trunk=None, unpushed=1, behind=2), integration, has_remote=True
     )
@@ -147,7 +171,7 @@ def test_with_the_trunk_unknown_every_branch_reports_commits_to_push_and_to_pull
 
 
 @pytest.mark.parametrize("name", ["feature", None])
-def test_a_head_behind_its_base_is_reported_with_how_far(name):
+def test_a_head_behind_its_base_is_reported_with_how_far(name: str | None):
     assert assess_head(head(name, behind_base=3), DIRECT) == [BehindBase("main", 3)]
 
 
@@ -161,12 +185,16 @@ def test_a_head_level_with_its_base_needs_nothing():
 
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
-def test_with_pr_integration_a_detached_head_is_not_caught_up_as_it_cannot_be_pushed(integration):
+def test_with_pr_integration_a_detached_head_is_not_caught_up_as_it_cannot_be_pushed(
+    integration: Integration,
+):
     assert assess_head(head(None, base="origin/main", behind_base=3), integration) == []
 
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
-def test_with_pr_integration_a_branch_is_caught_up_with_the_trunk_on_the_remote(integration):
+def test_with_pr_integration_a_branch_is_caught_up_with_the_trunk_on_the_remote(
+    integration: Integration,
+):
     found = assess_head(head(base="origin/main", behind_base=1), integration)
     assert found == [BehindBase("origin/main", 1)]
 
@@ -188,7 +216,7 @@ def test_with_direct_integration_a_diverged_trunk_checked_out_nowhere_is_left_al
 
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
-def test_with_pr_integration_a_diverged_branch_is_left_alone(integration):
+def test_with_pr_integration_a_diverged_branch_is_left_alone(integration: Integration):
     found = plan_pulls(
         [branch(unpushed=1, behind=2), branch("feature", unpushed=1, behind=1)], integration
     )
@@ -204,11 +232,11 @@ def test_a_branch_level_with_its_upstream_is_not_pulled():
 
 def test_with_local_and_pr_rebase_integration_head_is_rebased_onto_its_base():
     assert plan_catch_up(head(behind_base=2), DIRECT) == CatchUp("main", rebase=True)
-    assert plan_catch_up(head(behind_base=2), Integration.PR_REBASE) == CatchUp("main", True)
+    assert plan_catch_up(head(behind_base=2), Integration.PR_REBASE) == CatchUp("main", rebase=True)
 
 
 def test_with_pr_merge_integration_the_base_is_merged_into_head():
-    assert plan_catch_up(head(behind_base=2), Integration.PR_MERGE) == CatchUp("main", False)
+    assert plan_catch_up(head(behind_base=2), Integration.PR_MERGE) == CatchUp("main", rebase=False)
 
 
 def test_a_head_expected_to_conflict_is_still_caught_up():
@@ -229,7 +257,7 @@ def test_with_direct_integration_only_the_trunk_is_pushed():
 
 
 @pytest.mark.parametrize("integration", PR_INTEGRATIONS)
-def test_with_pr_integration_the_trunk_is_never_pushed(integration):
+def test_with_pr_integration_the_trunk_is_never_pushed(integration: Integration):
     assert plan_pushes([branch(unpushed=1)], integration) == []
 
 

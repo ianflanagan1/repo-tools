@@ -66,13 +66,23 @@ Exit status: 0 all clean, 1 something still needs attention, 2 usage error.
 """
 
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import final
 
 from cli_kit import cli, devbox, outcome
 from cli_kit.colour import GREEN, GREY, RED, YELLOW, Style
 
-from repo_list import ask_git_host, ask_integration, ecosystems, integration, plugins, report, scan
+from repo_list import (
+    ask_git_host,
+    ask_integration,
+    ecosystems,
+    integration,
+    plugin,
+    plugins,
+    report,
+    scan,
+)
 from repo_list.fix_order import edges, fix_first
 from repo_list.plugin import Stage
 from repo_list.scan import ConfigInvalid, Directory, Plugin
@@ -283,7 +293,9 @@ def initialise(directories: list[Directory], active: list[Plugin], log: Log, roo
     return made_any
 
 
-def fix(directory: Directory, stages: list[Stage], active: list[Plugin], log: Log) -> None:
+def fix(
+    directory: Directory, stages: list[Stage], active: Sequence[Plugin], log: plugin.Log
+) -> None:
     """Runs the fix of each plugin of the stages that found something in the directory, stage by
     stage.
 
@@ -293,13 +305,13 @@ def fix(directory: Directory, stages: list[Stage], active: list[Plugin], log: Lo
     """
     changed = False
     for stage in stages:
-        for plugin in (p for p in active if p.stage is stage):
-            if directory.git_failed or (changed and not scan.check(directory, plugin)):
+        for each in (p for p in active if p.stage is stage):
+            if directory.git_failed or (changed and not scan.check(directory, each)):
                 return
-            problems = directory.found.get(plugin.name)
+            problems = directory.found.get(each.name)
             if not problems:
                 continue
-            if not plugin.fix(directory, problems, log):
+            if not each.fix(directory, problems, log):
                 return
             changed = True
 

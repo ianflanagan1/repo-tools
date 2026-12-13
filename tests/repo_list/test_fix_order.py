@@ -11,13 +11,13 @@ def python(name: str) -> Name:
 
 def test_a_repository_depends_on_another_whose_name_it_pins():
     called = {"kit": {python("cli-kit")}, "tools": {python("tools")}}
-    pins = {"kit": set(), "tools": {python("cli-kit")}}
+    pins: dict[str, set[Name]] = {"kit": set(), "tools": {python("cli-kit")}}
     assert edges(called, pins) == {"kit": set(), "tools": {"kit"}}
 
 
 def test_a_name_pinned_in_another_ecosystem_is_not_a_dependency():
-    called = {"kit": {python("kit")}, "app": set()}
-    pins = {"kit": set(), "app": {Name(Ecosystem.NPM, "kit")}}
+    called: dict[str, set[Name]] = {"kit": {python("kit")}, "app": set()}
+    pins: dict[str, set[Name]] = {"kit": set(), "app": {Name(Ecosystem.NPM, "kit")}}
     assert edges(called, pins) == {"kit": set(), "app": set()}
 
 

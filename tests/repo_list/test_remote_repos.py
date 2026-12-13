@@ -1,5 +1,7 @@
 """Behaviour of telling a remote repo from its URL, and its icon."""
 
+from typing import NoReturn
+
 import pytest
 
 from repo_list.remote_repos import GitHub, NotOpened, Unknown, git_host_icon
@@ -20,14 +22,14 @@ from repo_tools.github import api as github
         ("https://me.visualstudio.com/project/_git/a", "🔷"),
     ],
 )
-def test_each_known_host_is_told_by_its_domain_in_ssh_or_https_form(url, icon):
+def test_each_known_host_is_told_by_its_domain_in_ssh_or_https_form(url: str, icon: str):
     assert git_host_icon(url) == icon
 
 
 @pytest.mark.parametrize(
     "url", ["git@git.example.com:me/a.git", "/srv/git/a.git", "file:///srv/git/a.git", ""]
 )
-def test_any_other_host_or_a_path_is_another_host(url):
+def test_any_other_host_or_a_path_is_another_host(url: str):
     assert git_host_icon(url) == "❔"
 
 
@@ -40,8 +42,10 @@ def test_every_git_host_icon_is_two_columns_wide():
     assert [width(git_host_icon(f"https://{u}/a")) for u in urls] == [2] * len(urls)
 
 
-def test_github_answers_unknown_rather_than_failing_when_gh_is_missing(monkeypatch):
-    def missing(*args):
+def test_github_answers_unknown_rather_than_failing_when_gh_is_missing(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    def missing(*_args: object) -> NoReturn:
         raise FileNotFoundError(2, "No such file or directory", "gh")
 
     monkeypatch.setattr(github, "visibility", missing)

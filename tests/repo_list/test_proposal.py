@@ -2,15 +2,19 @@
 faked."""
 
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import final
 
 import pytest
 
 from repo_list import fix, remote_repos
 from repo_list.git_hosts import GitHost, Visibility
-from repo_list.remote_repos import NotOpened, Opened, Unknown, proposal
+from repo_list.remote_repos import NotOpened, Opened, RemoteRepo, Unknown, proposal
+from repo_list.sample_projects import Projects, Report
 
 
+@final
 class FakeRemoteRepo:
     """A remote repo whose answers are set, recording each pull request opened."""
 
@@ -24,7 +28,7 @@ class FakeRemoteRepo:
     def visibility(self) -> Visibility | Unknown:
         return Visibility.PRIVATE
 
-    def open_for(self, branch: str) -> bool | Unknown:
+    def open_for(self, _branch: str) -> bool | Unknown:
         return self.has_one
 
     def open_draft(self, branch: str, base: str, title: str, body: str) -> Opened | NotOpened:
@@ -37,7 +41,11 @@ class FakeRemoteRepo:
 @pytest.fixture
 def remote_repo(monkeypatch: pytest.MonkeyPatch) -> FakeRemoteRepo:
     remote_repo = FakeRemoteRepo()
-    monkeypatch.setattr(remote_repos, "for_remote", lambda url: remote_repo)
+
+    def fake_for_remote(_url: str) -> RemoteRepo | None:
+        return remote_repo
+
+    monkeypatch.setattr(remote_repos, "for_remote", fake_for_remote)
     return remote_repo
 
 
@@ -47,7 +55,7 @@ def git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def pushed_feature(projects, *subjects: str) -> Path:
+def pushed_feature(projects: Projects, *subjects: str) -> Path:
     """A repository on a branch, feature, with a commit of each subject, pushed to origin."""
     a = projects.pushed_repo("a")
     _ = git(a, "checkout", "--quiet", "-b", "feature")
@@ -57,7 +65,7 @@ def pushed_feature(projects, *subjects: str) -> Path:
     return a
 
 
-def progress(capsys, *args: str) -> list[str]:
+def progress(capsys: pytest.CaptureFixture[str], *args: str) -> list[str]:
     _ = fix.main(list(args))
     out = capsys.readouterr().out
     return out.split("\n\n")[0].splitlines() if out.startswith("a\n") else []
@@ -79,7 +87,7 @@ def test_several_commits_give_it_the_branch_as_title_and_list_their_subjects():
 
 
 def test_with_pr_integration_a_pushed_branch_without_a_pull_request_gets_a_draft(
-    projects, remote_repo, capsys
+    projects: Projects, remote_repo: FakeRemoteRepo, capsys: pytest.CaptureFixture[str]
 ):
     projects.integration("pr-merge")
     _ = pushed_feature(projects, "feature work")
@@ -91,7 +99,9 @@ def test_with_pr_integration_a_pushed_branch_without_a_pull_request_gets_a_draft
     assert remote_repo.opened == [("feature", "main", "feature work", "- feature work")]
 
 
-def test_a_branch_with_a_pull_request_open_is_left_alone(projects, remote_repo, capsys):
+def test_a_branch_with_a_pull_request_open_is_left_alone(
+    projects: Projects, remote_repo: FakeRemoteRepo, capsys: pytest.CaptureFixture[str]
+):
     projects.integration("pr-rebase")
     _ = pushed_feature(projects, "feature work")
     remote_repo.has_one = True
@@ -99,7 +109,10 @@ def test_a_branch_with_a_pull_request_open_is_left_alone(projects, remote_repo, 
     assert remote_repo.opened == []
 
 
-def test_a_branch_pushed_in_the_same_run_gets_its_draft_then(projects, remote_repo, capsys):
+@pytest.mark.usefixtures("remote_repo")
+def test_a_branch_pushed_in_the_same_run_gets_its_draft_then(
+    projects: Projects, capsys: pytest.CaptureFixture[str]
+):
     projects.integration("pr-merge")
     a = projects.pushed_repo("a")
     _ = git(a, "checkout", "--quiet", "-b", "feature")
@@ -113,7 +126,7 @@ def test_a_branch_pushed_in_the_same_run_gets_its_draft_then(projects, remote_re
 
 
 def test_a_refused_pull_request_is_reported_with_what_the_git_host_said(
-    projects, remote_repo, capsys
+    projects: Projects, remote_repo: FakeRemoteRepo, capsys: pytest.CaptureFixture[str]
 ):
     projects.integration("pr-merge")
     _ = pushed_feature(projects, "feature work")
@@ -125,7 +138,9 @@ def test_a_refused_pull_request_is_reported_with_what_the_git_host_said(
     ]
 
 
-def test_a_git_host_that_cannot_say_is_reported_with_why(projects, remote_repo, run):
+def test_a_git_host_that_cannot_say_is_reported_with_why(
+    projects: Projects, remote_repo: FakeRemoteRepo, run: Callable[..., Report]
+):
     projects.integration("pr-merge")
     _ = pushed_feature(projects, "feature work")
     remote_repo.has_one = Unknown("No GitHub token is stored.")
@@ -135,19 +150,25 @@ def test_a_git_host_that_cannot_say_is_reported_with_why(projects, remote_repo, 
     ]
 
 
-def test_without_fetching_no_git_host_is_asked(projects, remote_repo, run):
+@pytest.mark.usefixtures("remote_repo")
+def test_without_fetching_no_git_host_is_asked(projects: Projects, run: Callable[..., Report]):
     projects.integration("pr-merge")
     _ = pushed_feature(projects, "feature work")
     assert run("--all").listing == ["🔀 ❔    a  feature  ✔"]
 
 
-def test_a_branch_with_nothing_for_the_trunk_gets_no_pull_request(projects, remote_repo, capsys):
+@pytest.mark.usefixtures("remote_repo")
+def test_a_branch_with_nothing_for_the_trunk_gets_no_pull_request(
+    projects: Projects, capsys: pytest.CaptureFixture[str]
+):
     projects.integration("pr-merge")
     _ = pushed_feature(projects)
     assert progress(capsys) == []
 
 
-def test_with_local_integration_no_pull_request_is_opened(projects, remote_repo, capsys):
+def test_with_local_integration_no_pull_request_is_opened(
+    projects: Projects, remote_repo: FakeRemoteRepo, capsys: pytest.CaptureFixture[str]
+):
     a = pushed_feature(projects, "feature work")
     _ = progress(capsys)
     assert remote_repo.opened == []
