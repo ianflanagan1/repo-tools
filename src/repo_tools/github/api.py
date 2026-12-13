@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from cli_kit.outcome import Failure, Precondition
 from cli_kit.proc import output, run, succeeds
 
+from repo_tools.loose import array, json_value, table
+
 DESCRIPTION_MAX_LENGTH = 350  # characters; GitHub refuses a longer repo description
 
 
@@ -46,11 +48,16 @@ def details(repo: str) -> Details:
 
 def parse_details(text: str) -> Details:
     """Details from gh's JSON, which gives no topics as null and visibility in capitals."""
-    fields = json.loads(text)
+    fields = table(json_value(text))
+    description = fields.get("description") or ""
+    visibility = fields.get("visibility")
+    if not isinstance(description, str) or not isinstance(visibility, str):
+        msg = "gh's answer has no description or visibility."
+        raise Failure(msg)
     return Details(
-        fields["description"] or "",
-        fields["visibility"].lower(),
-        tuple(topic["name"] for topic in fields["repositoryTopics"] or ()),
+        description,
+        visibility.lower(),
+        tuple(str(table(topic)["name"]) for topic in array(fields.get("repositoryTopics"))),
     )
 
 
@@ -151,7 +158,7 @@ def add_hook(repo: str, url: str, secret: str) -> None:
         "config": {"url": url, "content_type": "json", "secret": secret},
     }
     try:
-        output(
+        _ = output(
             "gh",
             "api",
             f"repos/{repo}/hooks",
@@ -159,7 +166,7 @@ def add_hook(repo: str, url: str, secret: str) -> None:
             "POST",
             "--input",
             "-",
-            input=json.dumps(hook),
+            stdin=json.dumps(hook),
         )
     except Failure:
         raise Failure(

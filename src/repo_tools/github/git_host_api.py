@@ -6,14 +6,16 @@ inactive once a newer one to the same environment succeeds, so inactive counts a
 """
 
 import json
+from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import override
+from typing import final, override
 
 from cli_kit.outcome import Failure, Precondition
 from cli_kit.proc import output
 
 from repo_tools.git_host_api import Commit, Deployment, GitHostApi, PullRequest, Status
 from repo_tools.github import api
+from repo_tools.loose import array, dig, json_value, table
 
 PAGE = 100
 
@@ -62,6 +64,7 @@ query($owner: String!, $name: String!, $base: String, $after: String) {
 """
 
 
+@final
 class GitHub(GitHostApi):
     name = "GitHub"
 
@@ -106,8 +109,8 @@ class GitHub(GitHostApi):
         named = {name.casefold(): name for name in _environments(repo)}
         environment = named.get(environment.casefold(), environment)
         found: list[Deployment] = []
-        for node in self._nodes(repo, DEPLOYMENTS, "deployments", environments=[environment]):
-            started = _time(node["createdAt"])
+        for node in self._nodes(repo, DEPLOYMENTS, "deployments", {"environments": [environment]}):
+            started = _time(_text(node.get("createdAt"), "createdAt"))
             if started < since:
                 break
             found.append(_deployment(repo, node))
@@ -119,10 +122,10 @@ class GitHub(GitHostApi):
     ) -> list[PullRequest]:
         self._must_exist(repo)
         found: list[PullRequest] = []
-        for node in self._nodes(repo, MERGED, "pullRequests", base=base):
-            if _time(node["updatedAt"]) < since:
+        for node in self._nodes(repo, MERGED, "pullRequests", {"base": base}):
+            if _time(_text(node.get("updatedAt"), "updatedAt")) < since:
                 break
-            if _time(node["mergedAt"]) >= since:
+            if _time(_text(node.get("mergedAt"), "mergedAt")) >= since:
                 found.append(_pull_request(node))
         return sorted(found, key=lambda pull: pull.merged_at, reverse=True)
 
@@ -141,14 +144,14 @@ class GitHub(GitHostApi):
             "--jq",
             jq,
         )
-        commits = [json.loads(line) for line in listing.splitlines()]
+        commits = [table(json_value(line)) for line in listing.splitlines()]
         # GitHub lists them oldest first.
         return [
             Commit(
-                c["sha"],
-                _time(c["date"]),
-                c["message"].partition("\n")[0],
-                merge=c["parents"] > 1,
+                _text(c.get("sha"), "sha"),
+                _time(_text(c.get("date"), "date")),
+                _text(c.get("message"), "message").partition("\n")[0],
+                merge=_number(c.get("parents"), "parents") > 1,
             )
             for c in reversed(commits)
         ]
@@ -157,24 +160,26 @@ class GitHub(GitHostApi):
         if not api.exists(repo):
             raise Precondition(f"gh can't see a repo {repo}.")
 
-    def _nodes(self, repo: str, query: str, connection: str, **variables):
+    def _nodes(
+        self, repo: str, query: str, connection: str, variables: dict[str, object]
+    ) -> Iterator[dict[str, object]]:
         """Each node of the repository's connection, page by page, read only as far as the
-        caller iterates."""
+        caller iterates. variables are the query's own, besides the repository and the page."""
         owner, name = repo.split("/", 1)
-        after = None
+        after: object = None
         while True:
             body = {
                 "query": query,
                 "variables": {"owner": owner, "name": name, "after": after, **variables},
             }
-            page = json.loads(
-                output("gh", "api", "graphql", "--input", "-", input=json.dumps(body))
+            page = json_value(
+                output("gh", "api", "graphql", "--input", "-", stdin=json.dumps(body))
             )
-            found = page["data"]["repository"][connection]
-            yield from found["nodes"]
-            if not found["pageInfo"]["hasNextPage"]:
+            found = table(dig(page, "data", "repository", connection))
+            yield from (table(node) for node in array(found.get("nodes")))
+            if not dig(found, "pageInfo", "hasNextPage"):
                 return
-            after = found["pageInfo"]["endCursor"]
+            after = dig(found, "pageInfo", "endCursor")
 
 
 def _environments(repo: str) -> list[str]:
@@ -182,33 +187,61 @@ def _environments(repo: str) -> list[str]:
     return output("gh", "api", f"repos/{repo}/environments", "--jq", jq).splitlines()
 
 
-def _deployment(repo: str, node: dict) -> Deployment:
-    latest = node.get("latestStatus") or {}
-    status = STATUSES.get(latest.get("state", ""), Status.STOPPED) if latest else Status.IN_PROGRESS
-    finished = _time(latest["createdAt"]) if status != Status.IN_PROGRESS else None
-    url = latest.get("logUrl") or f"https://github.com/{repo}/deployments/{node['environment']}"
+def _deployment(repo: str, node: dict[str, object]) -> Deployment:
+    latest = table(node.get("latestStatus"))
+    state = latest.get("state", "")
+    known = STATUSES.get(state, Status.STOPPED) if isinstance(state, str) else Status.STOPPED
+    status = known if latest else Status.IN_PROGRESS
+    finished = (
+        _time(_text(latest.get("createdAt"), "latestStatus.createdAt"))
+        if status != Status.IN_PROGRESS
+        else None
+    )
+    environment = _text(node.get("environment"), "environment")
+    url = latest.get("logUrl") or f"https://github.com/{repo}/deployments/{environment}"
+    if "databaseId" not in node:
+        msg = "GitHub's answer has no databaseId."
+        raise Failure(msg)
     return Deployment(
         id=str(node["databaseId"]),
-        environment=node["environment"],
-        commit=node["commitOid"],
+        environment=environment,
+        commit=_text(node.get("commitOid"), "commitOid"),
         status=status,
-        started_at=_time(node["createdAt"]),
+        started_at=_time(_text(node.get("createdAt"), "createdAt")),
         finished_at=finished,
-        url=url,
+        url=_text(url, "latestStatus.logUrl"),
     )
 
 
-def _pull_request(node: dict) -> PullRequest:
+def _pull_request(node: dict[str, object]) -> PullRequest:
+    merge_commit = table(node.get("mergeCommit")).get("oid")
     return PullRequest(
-        number=node["number"],
-        title=node["title"],
-        author=(node.get("author") or {}).get("login", "ghost"),
-        base=node["baseRefName"],
-        opened_at=_time(node["createdAt"]),
-        merged_at=_time(node["mergedAt"]),
-        merge_commit=(node.get("mergeCommit") or {}).get("oid"),
-        url=node["url"],
+        number=_number(node.get("number"), "number"),
+        title=_text(node.get("title"), "title"),
+        author=_text(table(node.get("author")).get("login", "ghost"), "author.login"),
+        base=_text(node.get("baseRefName"), "baseRefName"),
+        opened_at=_time(_text(node.get("createdAt"), "createdAt")),
+        merged_at=_time(_text(node.get("mergedAt"), "mergedAt")),
+        merge_commit=None if merge_commit is None else _text(merge_commit, "mergeCommit.oid"),
+        url=_text(node.get("url"), "url"),
     )
+
+
+def _text(value: object, field: str) -> str:
+    """value, a field of GitHub's answer, which must be text. Raises Failure when it isn't."""
+    if not isinstance(value, str):
+        msg = f"GitHub's answer has no {field}."
+        raise Failure(msg)
+    return value
+
+
+def _number(value: object, field: str) -> int:
+    """value, a field of GitHub's answer, which must be a whole number. Raises Failure when it
+    isn't."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        msg = f"GitHub's answer has no {field}."
+        raise Failure(msg)
+    return value
 
 
 def _time(text: str) -> datetime:

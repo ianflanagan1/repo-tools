@@ -64,7 +64,7 @@ class GitHubGitHost:
     def api(self) -> GitHostApi:
         return github_git_host_api.GitHub()
 
-    def gh(self, *args: str, input: str | None = None) -> str:
+    def gh(self, *args: str, stdin: str | None = None) -> str:
         if args[2:] == (f"repos/{REPO}", "--jq", ".default_branch"):
             return "trunk"
         if args[2].startswith(f"repos/{REPO}/contents/"):
@@ -75,7 +75,7 @@ class GitHubGitHost:
         if args[2] == f"repos/{REPO}/environments":
             return "Production\nStaging"
         if args[2] == "graphql":
-            request = json.loads(input)
+            request = json.loads(stdin)
             if "deployments(" in request["query"]:
                 return json.dumps(self._deployments(request["variables"]))
             return json.dumps(self._pulls(request["variables"]))

@@ -17,7 +17,7 @@ offset; it's 30 days ago unless given.
 
 import argparse
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping, Sized
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import final
@@ -249,7 +249,7 @@ def _default_since() -> datetime:
     return datetime.now(UTC) - timedelta(days=DEFAULT_DAYS)
 
 
-def _print(records) -> None:
+def _print(records: Iterable[Mapping[str, object]]) -> None:
     for record in records:
         print(json.dumps(record, default=_json))
 
@@ -260,7 +260,7 @@ def _json(value: object) -> str:
     raise TypeError(f"{value!r} isn't JSON")
 
 
-def _count(items: list, noun: str) -> str:
+def _count(items: Sized, noun: str) -> str:
     return f"{len(items)} {noun}{'' if len(items) == 1 else 's'}"
 
 

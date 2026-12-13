@@ -77,7 +77,7 @@ def register(subparsers: cli.Subparsers) -> None:
             wait_for_ci=not args.no_ci_wait,
         ),
     )
-    _ = parser.add_argument("directory", metavar="dir", nargs="?", type=Path, default=Path("."))
+    _ = parser.add_argument("directory", metavar="dir", nargs="?", type=Path, default=Path())
     _ = parser.add_argument("name", nargs="?", metavar="repo-name")
     _ = parser.add_argument("--private", action="store_true", help="create the repo as private")
     _ = parser.add_argument("--project", help="the key of the workspace project to create it in")

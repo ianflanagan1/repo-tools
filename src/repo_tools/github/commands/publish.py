@@ -67,7 +67,7 @@ def register(subparsers: cli.Subparsers) -> None:
             wait_for_ci=not args.no_ci_wait,
         ),
     )
-    _ = parser.add_argument("directory", metavar="dir", nargs="?", type=Path, default=Path("."))
+    _ = parser.add_argument("directory", metavar="dir", nargs="?", type=Path, default=Path())
     _ = parser.add_argument("name", nargs="?", metavar="repo-name")
     _ = parser.add_argument("--private", action="store_true", help="create the repo as private")
     _ = parser.add_argument(
@@ -80,6 +80,7 @@ def publish(
     visibility: str,
     name: str | None,
     model: Model | None,
+    *,
     wait_for_ci: bool = True,
 ) -> Done | NothingToDo:
     """model writes the description when the manifest has none; None leaves it empty."""

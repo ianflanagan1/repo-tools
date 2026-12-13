@@ -87,10 +87,13 @@ def rename(directory: Path, new_name: str) -> Done | NothingToDo:
 
     # 3. Packagist
     url = f"https://github.com/{target}"
-    if (package := manifest.composer_name(directory)) and (stored := packagist.repository(package)):
-        if api.repo_from_url(stored) != target:
-            packagist.edit_repository(package, url)
-            outcome.changed(f"Pointed {package} on Packagist at {url}")
+    if (
+        (package := manifest.composer_name(directory))
+        and (stored := packagist.repository(package))
+        and api.repo_from_url(stored) != target
+    ):
+        packagist.edit_repository(package, url)
+        outcome.changed(f"Pointed {package} on Packagist at {url}")
 
     if not outcome.changes():
         return NothingToDo(f"Already named {target}.")
