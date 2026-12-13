@@ -129,14 +129,14 @@ def publish(
     workflows = directory / ".github" / "workflows"
     ci = wait_for_ci and (any(workflows.glob("*.yml")) or any(workflows.glob("*.yaml")))
     if ci:
-        _wait_for_ci(repo, output(*git, "rev-parse", "HEAD"))
+        wait_for_ci_run(repo, output(*git, "rev-parse", "HEAD"))
 
     if not outcome.changes():
         return NothingToDo(f"Already published: {url}")
     return Done("Published.", url, *(["CI passed."] if ci else []))
 
 
-def _wait_for_ci(repo: str, commit: str) -> None:
+def wait_for_ci_run(repo: str, commit: str) -> None:
     list_runs = ("gh", "run", "list", "--repo", repo, "--commit", commit, "--limit", "1")
     run_id = ""
     for _ in range(CI_START_ATTEMPTS):

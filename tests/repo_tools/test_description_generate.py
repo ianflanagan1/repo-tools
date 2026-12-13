@@ -2,6 +2,7 @@
 
 import subprocess
 from pathlib import Path
+from typing import final
 
 import pytest
 from cli_kit import models, outcome
@@ -12,6 +13,7 @@ from repo_list.config import Config
 from repo_tools.description import configured_model, for_new_repo, generate
 
 
+@final
 class Model:
     """Replies with reply, and records each prompt and purpose."""
 
@@ -41,7 +43,7 @@ def project(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_model_is_shown_the_tracked_files_and_top_level_readme(project):
+def test_the_model_is_shown_the_tracked_files_and_top_level_readme(project: Path):
     model = Model("Sorts socks.")
     assert generate(project, "thing", model, 350) == "Sorts socks."
     [prompt] = model.prompts
@@ -51,9 +53,9 @@ def test_the_model_is_shown_the_tracked_files_and_top_level_readme(project):
     assert "Nested readme" not in prompt
 
 
-def test_untracked_files_are_never_shown_to_the_model(project):
-    (project / ".env").write_text("SECRET=1")
-    (project / "CLAUDE.md").write_text("untracked notes")
+def test_untracked_files_are_never_shown_to_the_model(project: Path):
+    _ = (project / ".env").write_text("SECRET=1")
+    _ = (project / "CLAUDE.md").write_text("untracked notes")
     model = Model("Sorts socks.")
     _ = generate(project, "thing", model, 350)
     [prompt] = model.prompts
@@ -61,11 +63,11 @@ def test_untracked_files_are_never_shown_to_the_model(project):
     assert "untracked notes" not in prompt
 
 
-def test_a_model_that_cannot_reply_gives_no_description(project):
+def test_a_model_that_cannot_reply_gives_no_description(project: Path):
     assert generate(project, "thing", Model(None), 350) is None
 
 
-def test_a_reply_over_the_limit_gives_no_description(project):
+def test_a_reply_over_the_limit_gives_no_description(project: Path):
     assert generate(project, "thing", Model("x" * 351), 350) is None
 
 
@@ -76,29 +78,36 @@ def test_a_repository_with_no_tracked_files_is_not_sent_to_the_model(tmp_path: P
     assert model.prompts == []
 
 
-def test_a_new_repo_takes_its_manifests_description_without_asking_the_model(project):
-    (project / "package.json").write_text('{"description": "A sock sorter"}')
+def test_a_new_repo_takes_its_manifests_description_without_asking_the_model(project: Path):
+    _ = (project / "package.json").write_text('{"description": "A sock sorter"}')
     model = Model("Sorts socks.")
     assert for_new_repo(project, "thing", model, 350) == "A sock sorter"
     assert model.prompts == []
 
 
-def test_a_new_repo_without_one_takes_the_models_and_says_so(project, capsys):
+def test_a_new_repo_without_one_takes_the_models_and_says_so(
+    project: Path, capsys: pytest.CaptureFixture[str]
+):
     assert for_new_repo(project, "thing", Model("Sorts socks."), 350) == "Sorts socks."
     assert capsys.readouterr().out == "Generated its description: Sorts socks.\n"
 
 
-def test_a_new_repo_with_no_model_and_no_manifest_description_has_none(project):
+def test_a_new_repo_with_no_model_and_no_manifest_description_has_none(project: Path):
     assert for_new_repo(project, "thing", None, 350) == ""
 
 
-def test_a_new_repo_whose_model_gives_nothing_usable_has_none(project, capsys):
+def test_a_new_repo_whose_model_gives_nothing_usable_has_none(
+    project: Path, capsys: pytest.CaptureFixture[str]
+):
     assert for_new_repo(project, "thing", Model(None), 350) == ""
     assert capsys.readouterr().out == ""
 
 
 def test_the_configured_providers_small_model_writes(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(config, "load", lambda: Config(description_provider=Provider.GEMINI))
+    def fake_load() -> Config:
+        return Config(description_provider=Provider.GEMINI)
+
+    monkeypatch.setattr(config, "load", fake_load)
     assert configured_model() == models.small(Provider.GEMINI, outcome.starting)
 
 
@@ -109,5 +118,8 @@ def test_the_model_is_asked_with_the_purpose_to_announce(project: Path):
 
 
 def test_with_no_configured_provider_no_model_writes(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(config, "load", lambda: Config(description_provider=None))
+    def fake_load() -> Config:
+        return Config(description_provider=None)
+
+    monkeypatch.setattr(config, "load", fake_load)
     assert configured_model() is None

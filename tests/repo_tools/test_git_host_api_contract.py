@@ -6,7 +6,9 @@ answers with it in that git host's shape.
 """
 
 import json
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Protocol, final
 
 import pytest
 from cli_kit.outcome import Failure, Precondition
@@ -15,6 +17,7 @@ from repo_tools.bitbucket import git_host_api as bitbucket_git_host_api
 from repo_tools.git_host_api import Commit, GitHostApi, Status
 from repo_tools.github import api as github_api
 from repo_tools.github import git_host_api as github_git_host_api
+from repo_tools.loose import array, dig, json_value, table
 
 REPO = "team/app"
 T = datetime(2026, 9, 1, 12, tzinfo=UTC)
@@ -25,8 +28,11 @@ def at(hours: float) -> datetime:
     return T + timedelta(hours=hours)
 
 
+type DeploymentRow = tuple[str, str, Status, datetime, datetime | None]
+type PullRow = tuple[int, str, datetime, datetime, str]
+
 # (environment, commit, status, started, finished), newest first.
-DEPLOYMENTS = [
+DEPLOYMENTS: list[DeploymentRow] = [
     ("Production", "c" * 40, Status.IN_PROGRESS, at(30), None),
     ("Production", "b" * 40, Status.FAILED, at(20), at(20.5)),
     ("Staging", "b" * 40, Status.SUCCEEDED, at(19), at(19.1)),
@@ -35,7 +41,7 @@ DEPLOYMENTS = [
 ]
 
 # (number, base, opened, merged, merge commit), newest merge first.
-PULLS = [
+PULLS: list[PullRow] = [
     (12, "main", at(-30), at(25), "d" * 40),
     (11, "release", at(-5), at(15), "e" * 40),
     (10, "main", at(-6), at(8), "f" * 40),
@@ -52,13 +58,25 @@ COMMITS = [
 ]
 
 
+class GitHostUnderTest(Protocol):
+    """A git host's GitHostApi, with its git host faked, and the domain it names repos on."""
+
+    domain: str
+
+    def api(self) -> GitHostApi: ...
+
+
+@final
 class GitHubGitHost:
     """gh, answering as GitHub would for the history."""
 
     domain = "github.com"
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(github_api, "exists", lambda repo: repo == REPO)
+        def exists(repo: str) -> bool:
+            return repo == REPO
+
+        monkeypatch.setattr(github_api, "exists", exists)
         monkeypatch.setattr(github_git_host_api, "output", self.gh)
 
     def api(self) -> GitHostApi:
@@ -75,10 +93,12 @@ class GitHubGitHost:
         if args[2] == f"repos/{REPO}/environments":
             return "Production\nStaging"
         if args[2] == "graphql":
-            request = json.loads(stdin)
-            if "deployments(" in request["query"]:
-                return json.dumps(self._deployments(request["variables"]))
-            return json.dumps(self._pulls(request["variables"]))
+            request = json_value(stdin or "")
+            query = dig(request, "query")
+            variables = table(dig(request, "variables"))
+            if isinstance(query, str) and "deployments(" in query:
+                return json.dumps(self._deployments(variables))
+            return json.dumps(self._pulls(variables))
         if args[2].startswith(f"repos/{REPO}/compare/a...b"):
             # GitHub lists a comparison's commits oldest first.
             return "\n".join(
@@ -94,12 +114,14 @@ class GitHubGitHost:
             )
         raise AssertionError(f"unexpected gh {args}")
 
-    def _deployments(self, variables: dict) -> dict:
+    def _deployments(self, variables: dict[str, object]) -> dict[str, object]:
         # Exact environment names only, as GitHub matches them; one per page, to page through.
-        matching = [d for d in DEPLOYMENTS if d[0] in variables["environments"]]
-        return self._page("deployments", matching, variables["after"], self._deployment)
+        environments = array(variables.get("environments"))
+        matching = [d for d in DEPLOYMENTS if d[0] in environments]
+        return self._page("deployments", matching, variables.get("after"), self._deployment)
 
-    def _deployment(self, index: int, deployment: tuple) -> dict:
+    @staticmethod
+    def _deployment(index: int, deployment: DeploymentRow) -> dict[str, object]:
         environment, commit, status, started, finished = deployment
         states = {
             Status.SUCCEEDED: "SUCCESS",
@@ -118,11 +140,12 @@ class GitHubGitHost:
             },
         }
 
-    def _pulls(self, variables: dict) -> dict:
-        matching = [p for p in PULLS if variables["base"] in (None, p[1])]
-        return self._page("pullRequests", matching, variables["after"], self._pull)
+    def _pulls(self, variables: dict[str, object]) -> dict[str, object]:
+        matching = [p for p in PULLS if variables.get("base") in (None, p[1])]
+        return self._page("pullRequests", matching, variables.get("after"), self._pull)
 
-    def _pull(self, index: int, pull: tuple) -> dict:
+    @staticmethod
+    def _pull(_index: int, pull: PullRow) -> dict[str, object]:
         number, base, opened, merged, merge_commit = pull
         return {
             "number": number,
@@ -137,12 +160,21 @@ class GitHubGitHost:
         }
 
     @staticmethod
-    def _page(connection: str, items: list, after: str | None, render) -> dict:
-        index = int(after or 0)
+    def _page[T](
+        connection: str,
+        items: list[T],
+        after: object,
+        render: Callable[[int, T], dict[str, object]],
+    ) -> dict[str, object]:
+        index = int(after) if isinstance(after, str) else 0
         nodes = [render(index, items[index])] if index < len(items) else []
         more = index + 1 < len(items)
         page_info = {"hasNextPage": more, "endCursor": str(index + 1)}
         return {"data": {"repository": {connection: {"nodes": nodes, "pageInfo": page_info}}}}
+
+
+ENVIRONMENTS = {"Production": "{prod}", "Staging": "{stage}"}
+"""Bitbucket's deployment environments, by name, with their uuids."""
 
 
 def bitbucket_time(moment: datetime) -> str:
@@ -150,27 +182,26 @@ def bitbucket_time(moment: datetime) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%S.%f") + "045Z"
 
 
+@final
 class BitbucketClient:
     """Bitbucket's API, answering as Bitbucket would for the history."""
 
-    environments_ = [
-        {"uuid": "{prod}", "name": "Production"},
-        {"uuid": "{stage}", "name": "Staging"},
-    ]
-
-    def repository(self, repo: str) -> dict | None:
+    def repository(self, repo: str) -> dict[str, object] | None:
         if repo != REPO:
             return None
         return {"full_name": REPO, "is_private": True, "mainbranch": {"name": "trunk"}}
 
-    def file(self, repo: str, revision: str, path: str) -> str | None:
+    @staticmethod
+    def file(_repo: str, revision: str, path: str) -> str | None:
         return FILES.get((revision, path))
 
-    def environments(self, repo: str) -> list[dict]:
-        return self.environments_
+    @staticmethod
+    def environments(_repo: str) -> list[dict[str, object]]:
+        return [{"uuid": uuid, "name": name} for name, uuid in ENVIRONMENTS.items()]
 
-    def deployments(self, repo: str):
-        uuids = {e["name"]: e["uuid"] for e in self.environments_}
+    @staticmethod
+    def deployments(_repo: str) -> Iterator[dict[str, object]]:
+        uuids = ENVIRONMENTS
         # Bitbucket's own order isn't by time, and it lists deployments not yet started.
         yield {
             "uuid": "{waiting}",
@@ -180,7 +211,8 @@ class BitbucketClient:
         for index, (environment, commit, status, started, finished) in reversed(
             list(enumerate(DEPLOYMENTS))
         ):
-            if status == Status.IN_PROGRESS:
+            state: dict[str, object]
+            if status == Status.IN_PROGRESS or finished is None:
                 state = {"name": "IN_PROGRESS", "started_on": bitbucket_time(started)}
             else:
                 name = {Status.SUCCEEDED: "SUCCESSFUL", Status.FAILED: "FAILED"}[status]
@@ -201,7 +233,10 @@ class BitbucketClient:
                 },
             }
 
-    def merged_pull_requests(self, repo: str, updated_since: str, base: str | None):
+    @staticmethod
+    def merged_pull_requests(
+        _repo: str, updated_since: str, base: str | None
+    ) -> Iterator[dict[str, object]]:
         since = datetime.fromisoformat(updated_since)
         for number, branch, opened, merged, merge_commit in PULLS:
             if base in (None, branch) and merged + timedelta(minutes=1) >= since:
@@ -219,14 +254,16 @@ class BitbucketClient:
                     },
                 }
 
-    def commit(self, repo: str, revision: str) -> dict:
+    @staticmethod
+    def commit(_repo: str, revision: str) -> dict[str, object]:
         merged = next(p[3] for p in PULLS if p[4].startswith(revision))
         return {
             "hash": next(p[4] for p in PULLS if p[4].startswith(revision)),
             "date": merged.isoformat(),
         }
 
-    def commits(self, repo: str, include: str, exclude: str):
+    @staticmethod
+    def commits(_repo: str, include: str, exclude: str) -> Iterator[dict[str, object]]:
         assert (include, exclude) == ("b", "a")
         for c in COMMITS:
             yield {
@@ -237,6 +274,7 @@ class BitbucketClient:
             }
 
 
+@final
 class BitbucketGitHost:
     domain = "bitbucket.org"
 
@@ -244,75 +282,85 @@ class BitbucketGitHost:
         return bitbucket_git_host_api.Bitbucket(BitbucketClient())
 
 
-@pytest.fixture(params=["github", "bitbucket"])
-def git_host(request, monkeypatch: pytest.MonkeyPatch):
-    return GitHubGitHost(monkeypatch) if request.param == "github" else BitbucketGitHost()
+pytestmark = pytest.mark.parametrize("git_host_name", ["github", "bitbucket"])
+"""Every test runs against each git host's GitHostApi."""
 
 
-def test_gives_the_ssh_url_git_reaches_a_repo_at_whether_or_not_it_exists(git_host):
+@pytest.fixture
+def git_host(git_host_name: str, monkeypatch: pytest.MonkeyPatch) -> GitHostUnderTest:
+    return GitHubGitHost(monkeypatch) if git_host_name == "github" else BitbucketGitHost()
+
+
+def test_gives_the_ssh_url_git_reaches_a_repo_at_whether_or_not_it_exists(
+    git_host: GitHostUnderTest,
+):
     assert git_host.api().url(REPO) == f"git@{git_host.domain}:{REPO}.git"
     assert git_host.api().url("team/new") == f"git@{git_host.domain}:team/new.git"
 
 
-def test_names_the_repos_main_branch(git_host):
+def test_names_the_repos_main_branch(git_host: GitHostUnderTest):
     assert git_host.api().main_branch(REPO) == "trunk"
 
 
-def test_reads_a_committed_file_at_a_revision(git_host):
+def test_reads_a_committed_file_at_a_revision(git_host: GitHostUnderTest):
     assert (
         git_host.api().file(REPO, "trunk", ".config/ianf-dora.toml")
         == FILES[("trunk", ".config/ianf-dora.toml")]
     )
 
 
-def test_a_file_the_revision_does_not_have_is_none(git_host):
+def test_a_file_the_revision_does_not_have_is_none(git_host: GitHostUnderTest):
     assert git_host.api().file(REPO, "trunk", "missing.toml") is None
 
 
-def test_lists_the_environments(git_host):
+def test_lists_the_environments(git_host: GitHostUnderTest):
     assert git_host.api().environments(REPO) == ["Production", "Staging"]
 
 
-def test_lists_the_deployments_to_an_environment_since_a_time_newest_first(git_host):
+def test_lists_the_deployments_to_an_environment_since_a_time_newest_first(
+    git_host: GitHostUnderTest,
+):
     found = git_host.api().deployments(REPO, "Production", SINCE)
     assert [(d.environment, d.commit, d.status, d.started_at, d.finished_at) for d in found] == [
         d for d in DEPLOYMENTS if d[0] == "Production" and d[3] >= SINCE
     ]
 
 
-def test_matches_the_environment_ignoring_case(git_host):
+def test_matches_the_environment_ignoring_case(git_host: GitHostUnderTest):
     found = git_host.api().deployments(REPO, "production", SINCE)
     assert {d.environment for d in found} == {"Production"}
 
 
-def test_every_deployment_links_to_where_it_ran(git_host):
+def test_every_deployment_links_to_where_it_ran(git_host: GitHostUnderTest):
     assert all(
         d.url.startswith("https://") for d in git_host.api().deployments(REPO, "Production", SINCE)
     )
 
 
-def test_lists_the_pull_requests_merged_since_a_time_newest_first(git_host):
+def test_lists_the_pull_requests_merged_since_a_time_newest_first(git_host: GitHostUnderTest):
     found = git_host.api().merged_pull_requests(REPO, SINCE)
     assert [(p.number, p.base, p.opened_at, p.merged_at, p.merge_commit) for p in found] == [
         p for p in PULLS if p[3] >= SINCE
     ]
 
 
-def test_lists_only_the_pull_requests_merged_into_a_base(git_host):
+def test_lists_only_the_pull_requests_merged_into_a_base(git_host: GitHostUnderTest):
     found = git_host.api().merged_pull_requests(REPO, SINCE, base="main")
     assert [p.number for p in found] == [12, 10]
 
 
-def test_lists_the_commits_between_two_revisions_newest_first_by_first_line(git_host):
+def test_lists_the_commits_between_two_revisions_newest_first_by_first_line(
+    git_host: GitHostUnderTest,
+):
     assert git_host.api().commits_between(REPO, "a", "b") == COMMITS
 
 
-def test_a_repo_the_git_host_does_not_have_is_a_precondition(git_host):
+def test_a_repo_the_git_host_does_not_have_is_a_precondition(git_host: GitHostUnderTest):
     with pytest.raises(Precondition):
-        git_host.api().deployments("team/missing", "Production", SINCE)
+        _ = git_host.api().deployments("team/missing", "Production", SINCE)
 
 
-def test_every_time_is_in_utc(git_host):
+def test_every_time_is_in_utc(git_host: GitHostUnderTest):
     api = git_host.api()
     times = [d.started_at for d in api.deployments(REPO, "Production", SINCE)]
     times += [p.merged_at for p in api.merged_pull_requests(REPO, SINCE)]

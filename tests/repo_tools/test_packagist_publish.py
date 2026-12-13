@@ -14,7 +14,7 @@ def test_reads_the_package_name_from_composer_json(tmp_path: Path):
 
 
 def test_fails_without_composer_json(tmp_path: Path):
-    with pytest.raises(Precondition, match="No composer.json"):
+    with pytest.raises(Precondition, match=r"No composer.json"):
         _ = package_name(tmp_path)
 
 

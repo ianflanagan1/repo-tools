@@ -108,8 +108,8 @@ class Offered:
 
 def offered(package: str) -> Offered | None:
     """What Packagist offers of the package, or None when it doesn't have the package."""
-    tagged = _p2(f"{REPO}/p2/{package}.json")
-    dev = _p2(f"{REPO}/p2/{package}~dev.json")
+    tagged = composer_versions(f"{REPO}/p2/{package}.json")
+    dev = composer_versions(f"{REPO}/p2/{package}~dev.json")
     if tagged is None and dev is None:
         return None
     return Offered(
@@ -160,7 +160,7 @@ def _git(directory: Path) -> tuple[str, ...]:
     return ("env", "GIT_TERMINAL_PROMPT=0", f"GIT_SSH_COMMAND={ssh}", "git", "-C", str(directory))
 
 
-def _p2(url: str) -> list[dict[str, object]] | None:
+def composer_versions(url: str) -> list[dict[str, object]] | None:
     """The versions in a Composer metadata file, still minified, or None on a 404."""
     try:
         response = web.get(url, {"Cache-Control": "no-cache"})

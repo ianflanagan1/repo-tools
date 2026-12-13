@@ -53,6 +53,8 @@ def test_fails_when_head_is_detached(repo: Path):
         _ = publish(repo, "public", None, model=None)
 
 
-def test_reports_a_failure_on_stderr_with_exit_status_1(tmp_path: Path, capsys):
+def test_reports_a_failure_on_stderr_with_exit_status_1(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
     assert main(["publish", str(tmp_path / "missing")]) == 1
     assert capsys.readouterr().err.startswith("⚠️ No such directory")

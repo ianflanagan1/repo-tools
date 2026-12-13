@@ -55,7 +55,7 @@ class Forbidden(Failure):
 class Bitbucket:
     def __init__(self, credential: Credential) -> None:
         pair = f"{credential.username}:{credential.token}".encode()
-        self._auth: str = f"Basic {base64.b64encode(pair).decode()}"
+        self.authorization: str = f"Basic {base64.b64encode(pair).decode()}"
 
     # Repositories
 
@@ -219,7 +219,7 @@ class Bitbucket:
         Raises Precondition when Bitbucket refuses the token, NotFound when it answers 404, and
         Failure, with Bitbucket's message, for any other error or when it can't be reached.
         """
-        headers = {"Authorization": self._auth, "Accept": accept}
+        headers = {"Authorization": self.authorization, "Accept": accept}
         if body is not None:
             headers["Content-Type"] = "application/json"
         data = None if body is None else json.dumps(body).encode()

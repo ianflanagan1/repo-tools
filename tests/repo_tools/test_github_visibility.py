@@ -1,5 +1,7 @@
 """github visibility, with GitHub replaced by fakes."""
 
+from typing import final
+
 import pytest
 from cli_kit.outcome import Done, NothingToDo, Precondition
 
@@ -7,6 +9,7 @@ from repo_tools.github import api
 from repo_tools.github.commands.visibility import set_visibility
 
 
+@final
 class Fakes:
     def __init__(self) -> None:
         self.visibility = {"me/thing": "public"}
@@ -21,9 +24,20 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Fakes:
         fakes.set_calls.append((repo, visibility))
         fakes.visibility[repo] = visibility
 
-    monkeypatch.setattr(api, "current_user", lambda: "me")
-    monkeypatch.setattr(api, "exists", lambda repo: repo in fakes.visibility)
-    monkeypatch.setattr(api, "visibility", lambda repo: fakes.visibility[repo])
+    def fake_current_user() -> str:
+        return "me"
+
+    monkeypatch.setattr(api, "current_user", fake_current_user)
+
+    def fake_exists(repo: str) -> bool:
+        return repo in fakes.visibility
+
+    monkeypatch.setattr(api, "exists", fake_exists)
+
+    def fake_visibility(repo: str) -> str:
+        return fakes.visibility[repo]
+
+    monkeypatch.setattr(api, "visibility", fake_visibility)
     monkeypatch.setattr(api, "set_visibility", set_repo_visibility)
     return fakes
 

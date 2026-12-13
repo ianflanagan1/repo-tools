@@ -2,6 +2,7 @@
 
 import subprocess
 from pathlib import Path
+from typing import final
 
 import pytest
 from cli_kit import outcome
@@ -13,20 +14,25 @@ from repo_tools.packagist.commands import update as update_module
 from repo_tools.packagist.commands.update import update
 
 
+@final
 class Packagist:
     def __init__(self) -> None:
         self.lacking: list[list[str] | None] = [[]]
         """What each look at the package finds it lacks; the last stays."""
         self.updates: list[str] = []
 
-    def lacks(self, package: str, directory: Path) -> list[str] | None:
+    def lacks(self, _package: str, _directory: Path) -> list[str] | None:
         return self.lacking.pop(0) if len(self.lacking) > 1 else self.lacking[0]
 
 
 @pytest.fixture
 def services(monkeypatch: pytest.MonkeyPatch) -> Packagist:
     services = Packagist()
-    monkeypatch.setattr(clone, "origin_url", lambda directory: "git@github.com:me/thing.git")
+
+    def fake_origin_url(_directory: Path) -> str | None:
+        return "git@github.com:me/thing.git"
+
+    monkeypatch.setattr(clone, "origin_url", fake_origin_url)
     monkeypatch.setattr(packagist, "lacks", services.lacks)
     monkeypatch.setattr(packagist, "update", services.updates.append)
     monkeypatch.setattr(update_module, "WAIT_SECONDS", 0.2)
@@ -44,7 +50,9 @@ def package(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_a_package_packagist_is_behind_on_is_updated_and_waited_for(services, package):
+def test_a_package_packagist_is_behind_on_is_updated_and_waited_for(
+    services: Packagist, package: Path
+):
     services.lacking = [["v0.2.0"], ["v0.2.0"], []]
     result = update(package)
     assert services.updates == ["me/thing"]
@@ -56,14 +64,16 @@ def test_a_package_packagist_is_behind_on_is_updated_and_waited_for(services, pa
     )
 
 
-def test_a_package_packagist_is_up_to_date_on_has_nothing_to_do(services, package):
+def test_a_package_packagist_is_up_to_date_on_has_nothing_to_do(services: Packagist, package: Path):
     result = update(package)
     assert isinstance(result, NothingToDo)
     assert result.summary == "Already up to date: https://packagist.org/packages/me/thing"
     assert services.updates == []
 
 
-def test_an_update_that_does_not_land_in_time_fails_saying_what_is_still_lacking(services, package):
+def test_an_update_that_does_not_land_in_time_fails_saying_what_is_still_lacking(
+    services: Packagist, package: Path
+):
     services.lacking = [["main", "v0.2.0"]]
     with pytest.raises(Failure) as failure:
         _ = update(package)
@@ -75,7 +85,7 @@ def test_an_update_that_does_not_land_in_time_fails_saying_what_is_still_lacking
     )
 
 
-def test_a_package_not_on_packagist_is_refused(services, package):
+def test_a_package_not_on_packagist_is_refused(services: Packagist, package: Path):
     services.lacking = [None]
     with pytest.raises(Precondition, match="me/thing isn't on Packagist") as problem:
         _ = update(package)
@@ -83,12 +93,17 @@ def test_a_package_not_on_packagist_is_refused(services, package):
     assert services.updates == []
 
 
-def test_a_package_without_an_origin_is_refused(services, package, monkeypatch):
-    monkeypatch.setattr(clone, "origin_url", lambda directory: None)
+@pytest.mark.usefixtures("services")
+def test_a_package_without_an_origin_is_refused(package: Path, monkeypatch: pytest.MonkeyPatch):
+    def fake_origin_url(_directory: Path) -> str | None:
+        return None
+
+    monkeypatch.setattr(clone, "origin_url", fake_origin_url)
     with pytest.raises(Precondition, match="No origin remote"):
         _ = update(package)
 
 
-def test_a_missing_directory_is_refused(services, tmp_path):
+@pytest.mark.usefixtures("services")
+def test_a_missing_directory_is_refused(tmp_path: Path):
     with pytest.raises(Precondition, match="No such directory"):
         _ = update(tmp_path / "missing")

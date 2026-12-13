@@ -8,8 +8,9 @@ Bitbucket doesn't say when a pull request merged, so it's taken as the date of i
 commit, which Bitbucket makes as it merges. That costs a request per pull request.
 """
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import final, override
+from typing import Protocol, final, override
 
 from cli_kit.outcome import Failure, Precondition
 
@@ -25,15 +26,35 @@ STATUSES = {
 }
 
 
+class Client(Protocol):
+    """What the git host API reads through Bitbucket's API client, api.Bitbucket."""
+
+    def repository(self, repo: str, /) -> dict[str, object] | None: ...
+
+    def file(self, repo: str, revision: str, path: str, /) -> str | None: ...
+
+    def environments(self, repo: str, /) -> list[dict[str, object]]: ...
+
+    def deployments(self, repo: str, /) -> Iterator[dict[str, object]]: ...
+
+    def merged_pull_requests(
+        self, repo: str, updated_since: str, base: str | None, /
+    ) -> Iterator[dict[str, object]]: ...
+
+    def commit(self, repo: str, revision: str, /) -> dict[str, object]: ...
+
+    def commits(self, repo: str, /, include: str, exclude: str) -> Iterator[dict[str, object]]: ...
+
+
 @final
 class Bitbucket(GitHostApi):
     name = "Bitbucket"
 
-    def __init__(self, client: api.Bitbucket | None = None) -> None:
-        self._client: api.Bitbucket | None = client
+    def __init__(self, client: Client | None = None) -> None:
+        self._client: Client | None = client
 
     @property
-    def client(self) -> api.Bitbucket:
+    def client(self) -> Client:
         """The API client, signed in on first use, so a command that fails its own checks never
         reads the token."""
         if self._client is None:

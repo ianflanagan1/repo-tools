@@ -17,10 +17,14 @@ def git(directory: Path, *args: str) -> str:
 
 
 @pytest.fixture
-def metadata(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[dict] | None]:
+def metadata(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[dict[str, object]] | None]:
     """The p2 files Packagist serves, by URL; a URL not here is a 404."""
-    files: dict[str, list[dict] | None] = {}
-    monkeypatch.setattr(api, "_p2", lambda url: files.get(url))
+    files: dict[str, list[dict[str, object]] | None] = {}
+
+    def fake_composer_versions(url: str) -> list[dict[str, object]] | None:
+        return files.get(url)
+
+    monkeypatch.setattr(api, "composer_versions", fake_composer_versions)
     return files
 
 
@@ -28,11 +32,14 @@ TAGGED = "https://repo.packagist.org/p2/me/thing.json"
 DEV = "https://repo.packagist.org/p2/me/thing~dev.json"
 
 
-def test_a_package_packagist_has_no_metadata_for_is_not_offered(metadata):
+@pytest.mark.usefixtures("metadata")
+def test_a_package_packagist_has_no_metadata_for_is_not_offered():
     assert api.offered("me/thing") is None
 
 
-def test_the_offer_is_each_tagged_version_and_the_commit_of_each_dev_branch(metadata):
+def test_the_offer_is_each_tagged_version_and_the_commit_of_each_dev_branch(
+    metadata: dict[str, list[dict[str, object]] | None],
+):
     metadata[TAGGED] = [
         {"version": "v0.2.0", "source": {"reference": "bbb"}},
         {"version": "v0.1.0", "source": {"reference": "aaa"}},
@@ -41,7 +48,9 @@ def test_the_offer_is_each_tagged_version_and_the_commit_of_each_dev_branch(meta
     assert api.offered("me/thing") == Offered(frozenset({"v0.2.0", "v0.1.0"}), frozenset({"ccc"}))
 
 
-def test_minified_metadata_carries_each_field_on_from_the_version_before(metadata):
+def test_minified_metadata_carries_each_field_on_from_the_version_before(
+    metadata: dict[str, list[dict[str, object]] | None],
+):
     metadata[TAGGED] = [
         {"version": "v0.2.0", "source": {"reference": "aaa"}},
         {"version": "v0.1.0"},
@@ -54,7 +63,9 @@ def test_minified_metadata_carries_each_field_on_from_the_version_before(metadat
     assert api.offered("me/thing") == Offered(frozenset({"v0.2.0", "v0.1.0"}), frozenset({"ccc"}))
 
 
-def test_a_package_with_only_dev_branches_is_offered(metadata):
+def test_a_package_with_only_dev_branches_is_offered(
+    metadata: dict[str, list[dict[str, object]] | None],
+):
     metadata[DEV] = [{"version": "dev-main", "source": {"reference": "ccc"}}]
     assert api.offered("me/thing") == Offered(frozenset(), frozenset({"ccc"}))
 
@@ -78,17 +89,25 @@ def package(tmp_path: Path) -> Path:
 
 def offers(monkeypatch: pytest.MonkeyPatch, versions: set[str], commits: set[str]) -> None:
     offered = Offered(frozenset(versions), frozenset(commits))
-    monkeypatch.setattr(api, "offered", lambda package: offered)
+
+    def fake_offered(_package: str) -> Offered | None:
+        return offered
+
+    monkeypatch.setattr(api, "offered", fake_offered)
 
 
-def test_a_package_offering_everything_on_origin_lacks_nothing(package, monkeypatch):
+def test_a_package_offering_everything_on_origin_lacks_nothing(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+):
     _ = git(package, "tag", "--annotate", "--message", "v0.1.0", "v0.1.0")
     _ = git(package, "push", "--quiet", "origin", "v0.1.0")
     offers(monkeypatch, {"v0.1.0"}, {git(package, "rev-parse", "main")})
     assert api.lacks("me/thing", package) == []
 
 
-def test_it_lacks_each_version_tag_on_origin_it_does_not_offer(package, monkeypatch):
+def test_it_lacks_each_version_tag_on_origin_it_does_not_offer(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+):
     _ = git(package, "tag", "v0.1.0")
     _ = git(package, "tag", "v0.2.0-beta1")
     _ = git(package, "push", "--quiet", "origin", "--tags")
@@ -96,27 +115,36 @@ def test_it_lacks_each_version_tag_on_origin_it_does_not_offer(package, monkeypa
     assert api.lacks("me/thing", package) == ["v0.2.0-beta1"]
 
 
-def test_it_lacks_each_branch_on_origin_whose_commit_it_does_not_offer(package, monkeypatch):
+def test_it_lacks_each_branch_on_origin_whose_commit_it_does_not_offer(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+):
     offers(monkeypatch, set(), {git(package, "rev-parse", "main")})
     _ = git(package, "commit", "--quiet", "--allow-empty", "--message", "more")
     _ = git(package, "push", "--quiet", "origin", "main", "main:feature")
     assert api.lacks("me/thing", package) == ["feature", "main"]
 
 
-def test_tags_that_are_not_versions_are_not_expected(package, monkeypatch):
+def test_tags_that_are_not_versions_are_not_expected(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+):
     _ = git(package, "tag", "latest")
     _ = git(package, "push", "--quiet", "origin", "--tags")
     offers(monkeypatch, set(), {git(package, "rev-parse", "main")})
     assert api.lacks("me/thing", package) == []
 
 
-def test_what_is_only_local_is_not_expected(package, monkeypatch):
+def test_what_is_only_local_is_not_expected(package: Path, monkeypatch: pytest.MonkeyPatch):
     offers(monkeypatch, set(), {git(package, "rev-parse", "main")})
     _ = git(package, "tag", "v0.1.0")
     _ = git(package, "commit", "--quiet", "--allow-empty", "--message", "unpushed")
     assert api.lacks("me/thing", package) == []
 
 
-def test_what_it_lacks_of_a_package_it_does_not_have_is_none(package, monkeypatch):
-    monkeypatch.setattr(api, "offered", lambda package: None)
+def test_what_it_lacks_of_a_package_it_does_not_have_is_none(
+    package: Path, monkeypatch: pytest.MonkeyPatch
+):
+    def fake_offered(_package: str) -> Offered | None:
+        return None
+
+    monkeypatch.setattr(api, "offered", fake_offered)
     assert api.lacks("me/thing", package) is None

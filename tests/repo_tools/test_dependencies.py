@@ -9,6 +9,7 @@ from repo_tools import dependencies
 from repo_tools.dependencies import (
     ComposerPackage,
     CopierTemplate,
+    Dependency,
     Ecosystem,
     FlakeInput,
     GoModule,
@@ -392,10 +393,12 @@ def test_each_go_requirement_is_pinned_unless_replaced_by_a_local_path(tmp_path:
     }
 
 
-def flake_lock(**inputs: dict) -> str:
+def flake_lock(**inputs: dict[str, object] | list[str]) -> str:
     """A flake.lock whose root has each input, by name, as the node given: or as a follows path,
     for a list."""
-    nodes = {name: node for name, node in inputs.items() if isinstance(node, dict)}
+    nodes: dict[str, object] = {
+        name: node for name, node in inputs.items() if isinstance(node, dict)
+    }
     nodes["indirect-dep"] = {"original": {"type": "github", "owner": "me", "repo": "transitive"}}
     root = {
         "inputs": {name: node if isinstance(node, list) else name for name, node in inputs.items()}
@@ -403,7 +406,7 @@ def flake_lock(**inputs: dict) -> str:
     return json.dumps({"nodes": {**nodes, "root": root}, "root": "root", "version": 7})
 
 
-def node(original: dict, rev: str = "abc123") -> dict:
+def node(original: dict[str, str], rev: str = "abc123") -> dict[str, object]:
     return {"original": original, "locked": {**original, "rev": rev}}
 
 
@@ -463,7 +466,7 @@ def test_a_go_mod_requires_each_module_at_its_version():
         (NixFlake("github.com/me/kit"), "⛄"),
     ],
 )
-def test_each_kind_of_dependency_has_its_icon(dependency, expected):
+def test_each_kind_of_dependency_has_its_icon(dependency: Dependency, expected: str):
     assert icon(dependency) == expected
 
 

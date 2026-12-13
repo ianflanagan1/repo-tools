@@ -22,8 +22,16 @@ def git(directory: Path, *args: str) -> str:
 def releases(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The GitHub releases created, as repo@tag."""
     created: list[str] = []
-    monkeypatch.setattr(api, "release_exists", lambda repo, tag: f"{repo}@{tag}" in created)
-    monkeypatch.setattr(api, "create_release", lambda repo, tag: created.append(f"{repo}@{tag}"))
+
+    def fake_release_exists(repo: str, tag: str) -> bool:
+        return f"{repo}@{tag}" in created
+
+    monkeypatch.setattr(api, "release_exists", fake_release_exists)
+
+    def fake_create_release(repo: str, tag: str) -> None:
+        created.append(f"{repo}@{tag}")
+
+    monkeypatch.setattr(api, "create_release", fake_create_release)
     outcome.reset()
     return created
 
@@ -66,18 +74,22 @@ def tags_on(remote: Path) -> list[str]:
 # --- The version
 
 
+@pytest.mark.usefixtures("releases")
 @pytest.mark.parametrize(
     ("level", "version"), [("patch", "v0.0.1"), ("minor", "v0.1.0"), ("major", "v1.0.0")]
 )
-def test_the_first_release_bumps_0_0_0(releases, project, remote, level, version):
+def test_the_first_release_bumps_0_0_0(project: Path, remote: Path, level: str, version: str):
     _ = release(project, level)
     assert tags_on(remote) == [version]
 
 
+@pytest.mark.usefixtures("releases")
 @pytest.mark.parametrize(
     ("level", "version"), [("patch", "v0.2.4"), ("minor", "v0.3.0"), ("major", "v1.0.0")]
 )
-def test_a_release_bumps_the_highest_version_tag(releases, project, remote, level, version):
+def test_a_release_bumps_the_highest_version_tag(
+    project: Path, remote: Path, level: str, version: str
+):
     _ = git(project, "tag", "v0.2.3")
     commit_and_push(project)
     _ = git(project, "tag", "v0.1.9")
@@ -86,14 +98,16 @@ def test_a_release_bumps_the_highest_version_tag(releases, project, remote, leve
     assert version in tags_on(remote)
 
 
-def test_the_new_tag_keeps_the_highest_tags_style_without_a_v(releases, project, remote):
+@pytest.mark.usefixtures("releases")
+def test_the_new_tag_keeps_the_highest_tags_style_without_a_v(project: Path, remote: Path):
     _ = git(project, "tag", "1.2.3")
     commit_and_push(project)
     _ = release(project, "patch")
     assert "1.2.4" in tags_on(remote)
 
 
-def test_tags_that_are_not_release_versions_are_ignored(releases, project, remote):
+@pytest.mark.usefixtures("releases")
+def test_tags_that_are_not_release_versions_are_ignored(project: Path, remote: Path):
     _ = git(project, "tag", "v0.1.0")
     _ = git(project, "tag", "v9.0.0-beta1")
     _ = git(project, "tag", "latest")
@@ -102,7 +116,8 @@ def test_tags_that_are_not_release_versions_are_ignored(releases, project, remot
     assert "v0.1.1" in tags_on(remote)
 
 
-def test_a_tag_pushed_from_another_clone_is_counted(releases, project, remote, tmp_path):
+@pytest.mark.usefixtures("releases")
+def test_a_tag_pushed_from_another_clone_is_counted(project: Path, remote: Path, tmp_path: Path):
     other = clone_of(remote, tmp_path / "other")
     _ = git(other, "pull", "--quiet", "origin", "main")
     _ = git(other, "tag", "v0.5.0")
@@ -116,7 +131,7 @@ def test_a_tag_pushed_from_another_clone_is_counted(releases, project, remote, t
 
 
 def test_releasing_tags_head_pushes_the_tag_and_creates_the_github_release(
-    releases, project, remote
+    releases: list[str], project: Path, remote: Path
 ):
     result = release(project, "minor")
     assert outcome.changes() == [
@@ -134,7 +149,8 @@ def test_releasing_tags_head_pushes_the_tag_and_creates_the_github_release(
     )
 
 
-def test_releasing_a_commit_already_released_has_nothing_to_do(releases, project, remote):
+@pytest.mark.usefixtures("releases")
+def test_releasing_a_commit_already_released_has_nothing_to_do(project: Path, remote: Path):
     _ = release(project, "minor")
     outcome.reset()
     result = release(project, "major")
@@ -143,7 +159,8 @@ def test_releasing_a_commit_already_released_has_nothing_to_do(releases, project
     assert tags_on(remote) == ["v0.1.0"]
 
 
-def test_a_release_stopped_after_tagging_is_finished_on_running_again(releases, project, remote):
+@pytest.mark.usefixtures("releases")
+def test_a_release_stopped_after_tagging_is_finished_on_running_again(project: Path, remote: Path):
     _ = git(project, "tag", "--annotate", "--message", "v0.1.0", "v0.1.0")
     _ = release(project, "major")
     assert outcome.changes() == ["Pushed v0.1.0", "Created the GitHub release v0.1.0"]
@@ -153,14 +170,16 @@ def test_a_release_stopped_after_tagging_is_finished_on_running_again(releases, 
 # --- What it refuses
 
 
-def test_uncommitted_changes_are_refused(releases, project, remote):
-    (project / "f").write_text("x\n")
+@pytest.mark.usefixtures("releases")
+def test_uncommitted_changes_are_refused(project: Path, remote: Path):
+    _ = (project / "f").write_text("x\n")
     with pytest.raises(Precondition, match="Uncommitted changes"):
         _ = release(project, "patch")
     assert tags_on(remote) == []
 
 
-def test_commits_not_yet_pushed_are_refused(releases, project, remote):
+@pytest.mark.usefixtures("releases", "remote")
+def test_commits_not_yet_pushed_are_refused(project: Path):
     _ = git(project, "commit", "--quiet", "--allow-empty", "--message", "local")
     with pytest.raises(Precondition, match="HEAD isn't on origin") as problem:
         _ = release(project, "patch")
@@ -168,13 +187,15 @@ def test_commits_not_yet_pushed_are_refused(releases, project, remote):
     assert git(project, "tag") == ""
 
 
-def test_a_detached_head_is_refused(releases, project):
+@pytest.mark.usefixtures("releases")
+def test_a_detached_head_is_refused(project: Path):
     _ = git(project, "checkout", "--quiet", "--detach")
     with pytest.raises(Precondition, match="HEAD is detached"):
         _ = release(project, "patch")
 
 
-def test_a_clone_without_an_origin_is_refused(releases, project):
+@pytest.mark.usefixtures("releases")
+def test_a_clone_without_an_origin_is_refused(project: Path):
     _ = git(project, "remote", "remove", "origin")
     with pytest.raises(Precondition, match="No origin remote"):
         _ = release(project, "patch")

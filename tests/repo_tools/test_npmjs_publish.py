@@ -14,7 +14,7 @@ def test_reads_the_package_name_from_package_json(tmp_path: Path):
 
 
 def test_fails_without_package_json(tmp_path: Path):
-    with pytest.raises(Precondition, match="No package.json"):
+    with pytest.raises(Precondition, match=r"No package.json"):
         _ = package_name(tmp_path)
 
 

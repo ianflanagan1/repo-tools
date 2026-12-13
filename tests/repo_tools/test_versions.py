@@ -8,7 +8,7 @@ from repo_tools import versions
 @pytest.mark.parametrize(
     ("level", "expected"), [("patch", "v1.2.4"), ("minor", "v1.3.0"), ("major", "v2.0.0")]
 )
-def test_bumps_the_highest_version_at_the_level(level, expected):
+def test_bumps_the_highest_version_at_the_level(level: str, expected: str):
     assert versions.next_version(["v1.2.3", "v1.10.0-beta1", "v0.9.9", "latest"], level) == expected
 
 

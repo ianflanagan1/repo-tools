@@ -35,7 +35,7 @@ def clone(tmp_path: Path) -> Path:
     return clone
 
 
-def test_tags_head_as_the_next_version_and_pushes_the_tag(clone):
+def test_tags_head_as_the_next_version_and_pushes_the_tag(clone: Path):
     result = release(clone, "minor")
     assert outcome.changes() == ["Tagged HEAD as v1.3.0", "Pushed v1.3.0"]
     assert git(clone, "ls-remote", "--tags", "origin", "v1.3.0")
@@ -43,19 +43,19 @@ def test_tags_head_as_the_next_version_and_pushes_the_tag(clone):
     assert result.details == ("https://bitbucket.org/team/thing/src/v1.3.0",)
 
 
-def test_releasing_a_released_head_again_has_nothing_to_do(clone):
+def test_releasing_a_released_head_again_has_nothing_to_do(clone: Path):
     _ = release(clone, "patch")
     outcome.reset()
     assert isinstance(release(clone, "major"), NothingToDo)
 
 
-def test_a_head_not_on_origin_stops_it(clone):
+def test_a_head_not_on_origin_stops_it(clone: Path):
     _ = git(clone, "commit", "--quiet", "--allow-empty", "--message", "three")
     with pytest.raises(Precondition, match="HEAD isn't on origin"):
         _ = release(clone, "patch")
 
 
-def test_an_origin_not_on_bitbucket_stops_it(clone):
+def test_an_origin_not_on_bitbucket_stops_it(clone: Path):
     _ = git(clone, "remote", "set-url", "origin", "git@github.com:me/thing.git")
     with pytest.raises(Precondition, match="not a Bitbucket repo"):
         _ = release(clone, "patch")

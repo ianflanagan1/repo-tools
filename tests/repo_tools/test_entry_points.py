@@ -1,6 +1,5 @@
 """The github, bitbucket, packagist and npmjs commands that uv installs into .venv/bin."""
 
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +11,7 @@ COMMANDS = ["github", "bitbucket", "packagist", "npmjs"]
 
 
 def launch(command: Path, *args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([command, *args], capture_output=True, text=True, cwd=cwd)
+    return subprocess.run([command, *args], capture_output=True, check=False, text=True, cwd=cwd)
 
 
 @pytest.mark.parametrize("name", COMMANDS)
@@ -24,7 +23,7 @@ def test_the_command_runs_from_any_directory(name: str, tmp_path: Path):
 
 @pytest.mark.parametrize("name", COMMANDS)
 def test_the_command_works_through_a_symlink(name: str, tmp_path: Path):
-    os.symlink(BIN / name, tmp_path / name)
+    (tmp_path / name).symlink_to(BIN / name)
     assert launch(tmp_path / name, "--help", cwd=tmp_path).returncode == 0
 
 

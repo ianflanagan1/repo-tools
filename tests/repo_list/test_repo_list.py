@@ -215,7 +215,7 @@ def test_a_repository_on_bitbucket_is_not_checked_for_a_private_email_when_told_
     projects, run
 ):
     projects.private_emails(PRIVATE)
-    projects.check_bitbucket_emails(False)
+    projects.check_bitbucket_emails(check=False)
     projects.git_host("bitbucket")
     a = projects.local_repo("a")
     projects.git("-C", a, "config", "user.email", PRIVATE)
@@ -225,7 +225,7 @@ def test_a_repository_on_bitbucket_is_not_checked_for_a_private_email_when_told_
 
 def test_a_repository_on_github_is_checked_for_a_private_email_when_bitbucket_is_not(projects, run):
     projects.private_emails(PRIVATE)
-    projects.check_bitbucket_emails(False)
+    projects.check_bitbucket_emails(check=False)
     projects.git_host("github")
     a = projects.local_repo("a")
     projects.commit_as(a, "one", PRIVATE, "test@example.com", DATE)

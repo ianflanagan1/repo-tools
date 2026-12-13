@@ -1,25 +1,36 @@
 """github view, with GitHub replaced by fakes."""
 
-import json
-
+import msgspec
 import pytest
 from cli_kit.outcome import NothingToDo, Precondition
 
 from repo_tools.github import api
+from repo_tools.github.api import Details
 from repo_tools.github.commands.view import view
 
 
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(api, "current_user", lambda: "me")
-    monkeypatch.setattr(api, "exists", lambda repo: repo == "me/thing")
+    def fake_current_user() -> str:
+        return "me"
+
+    monkeypatch.setattr(api, "current_user", fake_current_user)
+
+    def fake_exists(repo: str) -> bool:
+        return repo == "me/thing"
+
+    monkeypatch.setattr(api, "exists", fake_exists)
     found = api.Details("A Claude Code skill.", "public", ("claude-code", "claude-skills"))
-    monkeypatch.setattr(api, "details", lambda repo: found)
+
+    def fake_details(_repo: str) -> Details:
+        return found
+
+    monkeypatch.setattr(api, "details", fake_details)
 
 
 def test_prints_the_repos_details_as_one_json_object(capsys: pytest.CaptureFixture[str]):
     _ = view("me/thing")
-    assert json.loads(capsys.readouterr().out) == {
+    assert msgspec.json.decode(capsys.readouterr().out, type=dict[str, object]) == {
         "repo": "me/thing",
         "visibility": "public",
         "description": "A Claude Code skill.",

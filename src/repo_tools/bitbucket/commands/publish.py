@@ -115,7 +115,7 @@ def publish(
     origin = clone.origin_url(directory)
     if origin is not None and api.repo_from_url(origin).lower() != repo:
         raise Precondition(f"origin is {origin}, not {repo}.")
-    client = git_host.client
+    client = api.connect()
 
     # 1. Repo
     visibility = "private" if private else "public"

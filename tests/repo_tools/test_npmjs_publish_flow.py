@@ -2,6 +2,7 @@
 
 import subprocess
 from pathlib import Path
+from typing import final
 
 import pytest
 from cli_kit import outcome
@@ -13,6 +14,7 @@ from repo_tools.npmjs import api as npm
 from repo_tools.npmjs.commands.publish import publish
 
 
+@final
 class Services:
     def __init__(self) -> None:
         self.visibility = "public"
@@ -20,26 +22,50 @@ class Services:
         self.two_factor = True
         self.versions: frozenset[str] | None = None
         self.published: list[tuple[str, str]] = []
-        self.configs: list[dict] = []
+        self.configs: list[dict[str, object]] = []
 
     def publish(self, directory: Path, version: str) -> None:
         self.published.append((directory.name, version))
         self.versions = frozenset({version})
 
-    def trust(self, directory: Path, package: str, repo: str) -> None:
+    def trust(self, _directory: Path, _package: str, repo: str) -> None:
         self.configs.append({"type": "github", "file": "publish.yml", "repository": repo})
 
 
 @pytest.fixture
 def services(monkeypatch: pytest.MonkeyPatch) -> Services:
     services = Services()
-    monkeypatch.setattr(clone, "origin_url", lambda directory: "git@github.com:me/thing.git")
-    monkeypatch.setattr(github, "visibility", lambda repo: services.visibility)
-    monkeypatch.setattr(npm, "logged_in_as", lambda directory: services.user)
-    monkeypatch.setattr(npm, "has_two_factor", lambda directory: services.two_factor)
-    monkeypatch.setattr(npm, "versions", lambda package: services.versions)
+
+    def fake_origin_url(_directory: Path) -> str | None:
+        return "git@github.com:me/thing.git"
+
+    monkeypatch.setattr(clone, "origin_url", fake_origin_url)
+
+    def fake_visibility(_repo: str) -> str:
+        return services.visibility
+
+    monkeypatch.setattr(github, "visibility", fake_visibility)
+
+    def fake_logged_in_as(_directory: Path) -> str | None:
+        return services.user
+
+    monkeypatch.setattr(npm, "logged_in_as", fake_logged_in_as)
+
+    def fake_has_two_factor(_directory: Path) -> bool:
+        return services.two_factor
+
+    monkeypatch.setattr(npm, "has_two_factor", fake_has_two_factor)
+
+    def fake_versions(_package: str) -> frozenset[str] | None:
+        return services.versions
+
+    monkeypatch.setattr(npm, "versions", fake_versions)
     monkeypatch.setattr(npm, "publish", services.publish)
-    monkeypatch.setattr(npm, "trusts", lambda directory, package: services.configs)
+
+    def fake_trusts(_directory: Path, _package: str) -> list[dict[str, object]]:
+        return services.configs
+
+    monkeypatch.setattr(npm, "trusts", fake_trusts)
     monkeypatch.setattr(npm, "trust", services.trust)
     outcome.reset()
     return services
@@ -77,7 +103,7 @@ def package(tmp_path: Path) -> Path:
 
 
 def test_publishing_a_new_package_publishes_its_tagged_version_and_trusts_the_workflow(
-    services, package
+    services: Services, package: Path
 ):
     result = publish(package)
     assert services.published == [("thing", "0.1.0")]
@@ -90,7 +116,7 @@ def test_publishing_a_new_package_publishes_its_tagged_version_and_trusts_the_wo
     assert result.details == ("https://www.npmjs.com/package/@me/thing",)
 
 
-def test_publishing_again_has_nothing_to_do(services, package):
+def test_publishing_again_has_nothing_to_do(services: Services, package: Path):
     _ = publish(package)
     outcome.reset()
     result = publish(package)
@@ -99,27 +125,27 @@ def test_publishing_again_has_nothing_to_do(services, package):
     assert len(services.published) == 1
 
 
-def test_a_package_already_on_npm_only_gets_the_workflow_trusted(services, package):
+def test_a_package_already_on_npm_only_gets_the_workflow_trusted(services: Services, package: Path):
     services.versions = frozenset({"0.1.0"})
     _ = publish(package)
     assert services.published == []
     assert outcome.changes() == ["Trusted me/thing's publish.yml to publish @me/thing"]
 
 
-def test_a_package_already_on_npm_needs_no_version_tag(services, package):
+def test_a_package_already_on_npm_needs_no_version_tag(services: Services, package: Path):
     services.versions = frozenset({"0.1.0"})
     git(package, "tag", "--delete", "v0.1.0")
     assert isinstance(publish(package), Done)
 
 
-def test_the_highest_version_tag_at_head_is_published(services, package):
+def test_the_highest_version_tag_at_head_is_published(services: Services, package: Path):
     git(package, "tag", "v0.2.0")
     git(package, "tag", "latest")
     _ = publish(package)
     assert services.published == [("thing", "0.2.0")]
 
 
-def test_a_new_package_without_a_version_tag_at_head_is_refused(services, package):
+def test_a_new_package_without_a_version_tag_at_head_is_refused(services: Services, package: Path):
     git(package, "tag", "--delete", "v0.1.0")
     with pytest.raises(Precondition, match="HEAD has no version tag") as problem:
         _ = publish(package)
@@ -129,14 +155,16 @@ def test_a_new_package_without_a_version_tag_at_head_is_refused(services, packag
     assert services.published == []
 
 
-def test_a_new_package_with_uncommitted_changes_is_refused(services, package):
-    (package / "README.md").write_text("draft\n")
+def test_a_new_package_with_uncommitted_changes_is_refused(services: Services, package: Path):
+    _ = (package / "README.md").write_text("draft\n")
     with pytest.raises(Precondition, match="Uncommitted changes"):
         _ = publish(package)
     assert services.published == []
 
 
-def test_another_trusted_publisher_is_refused_rather_than_replaced(services, package):
+def test_another_trusted_publisher_is_refused_rather_than_replaced(
+    services: Services, package: Path
+):
     services.versions = frozenset({"0.1.0"})
     services.configs = [{"id": "a1", "type": "github", "file": "release.yml", "repository": "x/y"}]
     with pytest.raises(Precondition, match="already trusts another publisher") as problem:
@@ -147,41 +175,46 @@ def test_another_trusted_publisher_is_refused_rather_than_replaced(services, pac
     )
 
 
-def test_a_private_repo_is_refused_before_anything_changes(services, package):
+def test_a_private_repo_is_refused_before_anything_changes(services: Services, package: Path):
     services.visibility = "private"
     with pytest.raises(Precondition, match="npm provenance needs a public repo"):
         _ = publish(package)
     assert services.published == []
 
 
-def test_a_repository_in_package_json_other_than_origin_is_refused(services, package):
-    (package / "package.json").write_text(
+@pytest.mark.usefixtures("services")
+def test_a_repository_in_package_json_other_than_origin_is_refused(package: Path):
+    _ = (package / "package.json").write_text(
         '{"name": "@me/thing", "repository": "https://github.com/me/other"}'
     )
-    with pytest.raises(Precondition, match="package.json names me/other, but origin is me/thing"):
+    with pytest.raises(Precondition, match=r"package.json names me/other, but origin is me/thing"):
         _ = publish(package)
 
 
-def test_a_package_without_the_publish_workflow_is_refused(services, package):
+@pytest.mark.usefixtures("services")
+def test_a_package_without_the_publish_workflow_is_refused(package: Path):
     (package / ".github" / "workflows" / "publish.yml").unlink()
-    with pytest.raises(Precondition, match="No .github/workflows/publish.yml"):
+    with pytest.raises(Precondition, match=r"No .github/workflows/publish.yml"):
         _ = publish(package)
 
 
-def test_a_package_without_a_devbox_is_refused(services, package):
+@pytest.mark.usefixtures("services")
+def test_a_package_without_a_devbox_is_refused(package: Path):
     (package / "devbox.json").unlink()
-    with pytest.raises(Precondition, match="No devbox.json"):
+    with pytest.raises(Precondition, match=r"No devbox.json"):
         _ = publish(package)
 
 
-def test_publishing_when_not_logged_in_to_npm_is_refused(services, package):
+def test_publishing_when_not_logged_in_to_npm_is_refused(services: Services, package: Path):
     services.user = None
     with pytest.raises(Precondition, match="Not logged in to npm") as problem:
         _ = publish(package)
     assert problem.value.details == (f"Run `devbox run -- npm login` in {package}.",)
 
 
-def test_an_npm_account_without_two_factor_authentication_is_refused(services, package):
+def test_an_npm_account_without_two_factor_authentication_is_refused(
+    services: Services, package: Path
+):
     services.two_factor = False
     with pytest.raises(Precondition, match="Two-factor authentication is off") as problem:
         _ = publish(package)

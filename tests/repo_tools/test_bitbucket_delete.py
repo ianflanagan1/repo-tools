@@ -1,5 +1,7 @@
 """bitbucket delete, with the terminal, Bitbucket and the credential store replaced by fakes."""
 
+from typing import final
+
 import pytest
 from cli_kit import credentials, terminal
 from cli_kit.credentials import Credential, Token
@@ -7,8 +9,10 @@ from cli_kit.outcome import Precondition
 
 from repo_tools.bitbucket import api
 from repo_tools.bitbucket.commands.delete import DELETE_TOKEN, delete
+from repo_tools.bitbucket.memory_workspace import FakeBitbucket
 
 
+@final
 class Fakes:
     def __init__(self) -> None:
         self.answer = "team/thing"
@@ -18,7 +22,7 @@ class Fakes:
 
 
 @pytest.fixture
-def fakes(monkeypatch: pytest.MonkeyPatch, bitbucket) -> Fakes:
+def fakes(monkeypatch: pytest.MonkeyPatch, bitbucket: FakeBitbucket) -> Fakes:
     fakes = Fakes()
     bitbucket.repos["team/thing"] = {"full_name": "team/thing", "is_private": True}
 
@@ -31,7 +35,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch, bitbucket) -> Fakes:
         return Credential("me@example.com", "delete-token")
 
     def delete_repo(client: api.Bitbucket, repo: str) -> None:
-        fakes.deleted_with.append((repo, client._auth))
+        fakes.deleted_with.append((repo, client.authorization))
 
     monkeypatch.setattr(terminal, "ask", ask)
     monkeypatch.setattr(credentials.Token, "read", read)
@@ -42,7 +46,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch, bitbucket) -> Fakes:
 def test_deletes_with_the_delete_token_once_the_full_name_is_typed(fakes: Fakes):
     assert delete("team/thing").summary == "Deleted."
     assert fakes.tokens_read == [DELETE_TOKEN]
-    expected = api.Bitbucket(Credential("me@example.com", "delete-token"))._auth
+    expected = api.Bitbucket(Credential("me@example.com", "delete-token")).authorization
     assert fakes.deleted_with == [("team/thing", expected)]
 
 

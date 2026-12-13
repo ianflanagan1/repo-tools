@@ -9,6 +9,7 @@ import json
 import os
 import pty
 import subprocess
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 from pathlib import Path
 
@@ -137,7 +138,7 @@ def _object_at(text: str, start: int) -> tuple[dict[str, object], int] | None:
     return None
 
 
-def trusts_workflow(configs: list[dict[str, object]], repo: str) -> bool:
+def trusts_workflow(configs: Sequence[Mapping[str, object]], repo: str) -> bool:
     """Whether one of configs trusts the repo's publish workflow to publish."""
     return any(
         config.get("type") == "github"

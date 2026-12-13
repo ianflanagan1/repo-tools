@@ -28,7 +28,10 @@ def test_keeps_a_full_name_as_it_is():
 
 
 def test_gives_a_bare_name_the_current_users_login(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(api, "current_user", lambda: "me")
+    def fake_current_user() -> str:
+        return "me"
+
+    monkeypatch.setattr(api, "current_user", fake_current_user)
     assert api.full_name("thing") == "me/thing"
 
 

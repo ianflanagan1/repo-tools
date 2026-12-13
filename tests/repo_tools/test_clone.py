@@ -1,11 +1,12 @@
 """A local clone's origin and pushes, against real git repositories."""
 
 import subprocess
+from pathlib import Path
 
 from repo_tools import clone
 
 
-def test_reads_origin_as_configured_ignoring_url_rewrites(tmp_path):
+def test_reads_origin_as_configured_ignoring_url_rewrites(tmp_path: Path):
     def git(*args: str) -> None:
         _ = subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
 
@@ -15,12 +16,12 @@ def test_reads_origin_as_configured_ignoring_url_rewrites(tmp_path):
     assert clone.origin_url(tmp_path) == "git@github.com:me/thing.git"
 
 
-def test_has_no_origin_for_a_repo_without_one(tmp_path):
+def test_has_no_origin_for_a_repo_without_one(tmp_path: Path):
     _ = subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
     assert clone.origin_url(tmp_path) is None
 
 
-def test_a_push_that_updated_nothing_says_so(tmp_path):
+def test_a_push_that_updated_nothing_says_so(tmp_path: Path):
     def git(*args: str) -> None:
         _ = subprocess.run(
             ["git", "-C", str(tmp_path / "work"), *args], check=True, capture_output=True

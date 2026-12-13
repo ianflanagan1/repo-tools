@@ -1,5 +1,7 @@
 """github delete, with the terminal, GitHub and the credential store replaced by fakes."""
 
+from typing import final
+
 import pytest
 from cli_kit import credentials, terminal
 from cli_kit.credentials import Credential, Token
@@ -9,6 +11,7 @@ from repo_tools.github import api
 from repo_tools.github.commands.delete import DELETE_TOKEN, delete
 
 
+@final
 class Fakes:
     def __init__(self) -> None:
         self.answer = "me/thing"
@@ -29,10 +32,25 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Fakes:
         fakes.tokens_read.append(token)
         return Credential("me", "delete-token")
 
-    monkeypatch.setattr(api, "current_user", lambda: "me")
-    monkeypatch.setattr(api, "exists", lambda repo: repo == "me/thing")
-    monkeypatch.setattr(api, "visibility", lambda repo: "public")
-    monkeypatch.setattr(api, "delete", lambda repo, token: fakes.deleted.append((repo, token)))
+    def fake_current_user() -> str:
+        return "me"
+
+    monkeypatch.setattr(api, "current_user", fake_current_user)
+
+    def fake_exists(repo: str) -> bool:
+        return repo == "me/thing"
+
+    monkeypatch.setattr(api, "exists", fake_exists)
+
+    def fake_visibility(_repo: str) -> str:
+        return "public"
+
+    monkeypatch.setattr(api, "visibility", fake_visibility)
+
+    def fake_delete(repo: str, token: str) -> None:
+        fakes.deleted.append((repo, token))
+
+    monkeypatch.setattr(api, "delete", fake_delete)
     monkeypatch.setattr(terminal, "ask", ask)
     monkeypatch.setattr(credentials.Token, "read", read)
     return fakes
@@ -68,7 +86,7 @@ def test_deletes_nothing_and_reads_no_token_when_another_name_is_typed(fakes: Fa
 
 
 def test_deletes_nothing_without_a_terminal(fakes: Fakes, monkeypatch: pytest.MonkeyPatch):
-    def no_terminal(prompt: str) -> str:
+    def no_terminal(_prompt: str) -> str:
         raise Precondition("No terminal to confirm at.")
 
     monkeypatch.setattr(terminal, "ask", no_terminal)

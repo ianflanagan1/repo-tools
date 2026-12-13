@@ -116,12 +116,12 @@ def test_is_empty_for_a_manifest_it_cannot_parse(tmp_path: Path):
     assert description(tmp_path) == ""
 
 
-def test_reads_the_composer_package_name(tmp_path):
-    (tmp_path / "composer.json").write_text('{"name": "me/thing"}')
+def test_reads_the_composer_package_name(tmp_path: Path):
+    _ = (tmp_path / "composer.json").write_text('{"name": "me/thing"}')
     assert composer_name(tmp_path) == "me/thing"
 
 
-def test_a_project_without_a_composer_package_name_has_none(tmp_path):
+def test_a_project_without_a_composer_package_name_has_none(tmp_path: Path):
     assert composer_name(tmp_path) is None
-    (tmp_path / "composer.json").write_text('{"description": "no name"}')
+    _ = (tmp_path / "composer.json").write_text('{"description": "no name"}')
     assert composer_name(tmp_path) is None
