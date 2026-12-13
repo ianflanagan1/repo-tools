@@ -60,9 +60,9 @@ dora-tools imports repo-tools from GitHub `main`, so both packages ship
 `py.typed`.
 
 Parallel agent sessions each work in a slot of the agent worktree pool
-(`task agent:start`; see `~/projects/agent-worktrees/README.md`), configured by
+(`task agent:start`; see `~/projects/go/agent-worktrees/README.md`), configured by
 `.agent-worktrees.toml`. A slot is at `~/agent-worktrees/cli/repo-tools/slot-NN`, so a
 path to anything outside the repository must not be relative. Each slot builds
 its own `.venv` from `uv.lock`, and copies the main checkout's `config.toml`.
 
-@~/projects/agent-worktrees/AGENT.md
+@~/projects/go/agent-worktrees/AGENT.md
