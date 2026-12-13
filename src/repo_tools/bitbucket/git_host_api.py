@@ -9,12 +9,14 @@ commit, which Bitbucket makes as it merges. That costs a request per pull reques
 """
 
 from datetime import UTC, datetime
+from typing import final, override
 
-from cli_kit.outcome import Precondition
+from cli_kit.outcome import Failure, Precondition
 
 from repo_list import config
 from repo_tools.bitbucket import api
 from repo_tools.git_host_api import Commit, Deployment, GitHostApi, PullRequest, Status
+from repo_tools.loose import array, dig, table
 
 STATUSES = {
     "SUCCESSFUL": Status.SUCCEEDED,
@@ -23,11 +25,12 @@ STATUSES = {
 }
 
 
+@final
 class Bitbucket(GitHostApi):
     name = "Bitbucket"
 
     def __init__(self, client: api.Bitbucket | None = None) -> None:
-        self._client = client
+        self._client: api.Bitbucket | None = client
 
     @property
     def client(self) -> api.Bitbucket:
@@ -37,6 +40,7 @@ class Bitbucket(GitHostApi):
             self._client = api.connect()
         return self._client
 
+    @override
     def full_name(self, repo: str) -> str:
         if "/" in repo:
             return repo
@@ -48,67 +52,78 @@ class Bitbucket(GitHostApi):
             )
         return f"{workspace}/{repo}"
 
+    @override
     def url(self, repo: str) -> str:
         return api.ssh_url(repo)
 
+    @override
     def main_branch(self, repo: str) -> str:
         found = self.client.repository(repo)
         if found is None:
             raise Precondition(f"No Bitbucket repo {repo}, or the token can't see it.")
-        return found["mainbranch"]["name"]
+        return _text(dig(found, "mainbranch", "name"), "mainbranch.name")
 
+    @override
     def file(self, repo: str, revision: str, path: str) -> str | None:
         self._must_exist(repo)
         return self.client.file(repo, revision, path)
 
+    @override
     def environments(self, repo: str) -> list[str]:
         self._must_exist(repo)
-        return [environment["name"] for environment in self.client.environments(repo)]
+        return [_text(e.get("name"), "name") for e in self.client.environments(repo)]
 
+    @override
     def deployments(self, repo: str, environment: str, since: datetime) -> list[Deployment]:
         self._must_exist(repo)
         environments = self.client.environments(repo)
         uuid = next(
-            (e["uuid"] for e in environments if e["name"].casefold() == environment.casefold()),
+            (
+                e.get("uuid")
+                for e in environments
+                if _text(e.get("name"), "name").casefold() == environment.casefold()
+            ),
             None,
         )
         if uuid is None:
-            names = ", ".join(e["name"] for e in environments) or "none"
+            names = ", ".join(_text(e.get("name"), "name") for e in environments) or "none"
             raise Precondition(f"{repo} has no environment {environment}.", f"It has: {names}.")
-        name = next(e["name"] for e in environments if e["uuid"] == uuid)
+        name = next(_text(e.get("name"), "name") for e in environments if e.get("uuid") == uuid)
 
-        found = []
+        found: list[Deployment] = []
         for raw in self.client.deployments(repo):
-            if raw.get("environment", {}).get("uuid") != uuid:
+            if dig(raw, "environment", "uuid") != uuid:
                 continue
             deployment = _deployment(repo, raw, name)
             if deployment is not None and deployment.started_at >= since:
                 found.append(deployment)
         return sorted(found, key=lambda d: d.started_at, reverse=True)
 
+    @override
     def merged_pull_requests(
         self, repo: str, since: datetime, base: str | None = None
     ) -> list[PullRequest]:
         self._must_exist(repo)
-        found = []
+        found: list[PullRequest] = []
         for raw in self.client.merged_pull_requests(repo, since.isoformat(), base):
-            merge = (raw.get("merge_commit") or {}).get("hash")
+            merge = dig(raw, "merge_commit", "hash")
             if not merge:
                 continue
-            commit = self.client.commit(repo, merge)
-            merged_at = _time(commit["date"])
+            commit = self.client.commit(repo, _text(merge, "merge_commit.hash"))
+            merged_at = _time(_text(commit.get("date"), "date"))
             if merged_at >= since:
-                found.append(_pull_request(raw, commit["hash"], merged_at))
+                found.append(_pull_request(raw, _text(commit.get("hash"), "hash"), merged_at))
         return sorted(found, key=lambda pull: pull.merged_at, reverse=True)
 
+    @override
     def commits_between(self, repo: str, base: str, head: str) -> list[Commit]:
         self._must_exist(repo)
         return [
             Commit(
-                c["hash"],
-                _time(c["date"]),
-                c.get("message", "").partition("\n")[0],
-                merge=len(c.get("parents", [])) > 1,
+                _text(c.get("hash"), "hash"),
+                _time(_text(c.get("date"), "date")),
+                _text(c.get("message", ""), "message").partition("\n")[0],
+                merge=len(array(c.get("parents", []))) > 1,
             )
             for c in self.client.commits(repo, include=head, exclude=base)
         ]
@@ -118,42 +133,58 @@ class Bitbucket(GitHostApi):
             raise Precondition(f"No Bitbucket repo {repo}, or the token can't see it.")
 
 
-def _deployment(repo: str, raw: dict, environment: str) -> Deployment | None:
+def _deployment(repo: str, raw: dict[str, object], environment: str) -> Deployment | None:
     """The deployment, or None for one Bitbucket lists that hasn't started, such as a manual
     step not yet run. Its times are started_on and completed_on, as Bitbucket sends them,
     though its API reference names them start_date and completion_date."""
-    state = raw.get("state", {})
+    state = table(raw.get("state", {}))
     match state.get("name"):
         case "COMPLETED":
-            status = STATUSES.get(state.get("status", {}).get("name", ""), Status.STOPPED)
-            finished = _time(state["completed_on"]) if state.get("completed_on") else None
+            status_name = table(state.get("status", {})).get("name", "")
+            status = STATUSES.get(_text(status_name, "state.status.name"), Status.STOPPED)
+            completed = state.get("completed_on")
+            finished = _time(_text(completed, "state.completed_on")) if completed else None
         case "IN_PROGRESS":
             status, finished = Status.IN_PROGRESS, None
         case _:
             return None
-    release = raw.get("release", {})
+    release = table(raw.get("release", {}))
+    started = state.get("started_on") or release.get("created_on")
+    url = state.get("url") or release.get("url") or f"{api.web_url(repo)}/deployments"
     return Deployment(
-        id=raw["uuid"],
+        id=_text(raw.get("uuid"), "uuid"),
         environment=environment,
-        commit=release.get("commit", {}).get("hash", ""),
+        commit=_text(table(release.get("commit", {})).get("hash", ""), "release.commit.hash"),
         status=status,
-        started_at=_time(state.get("started_on") or release["created_on"]),
+        started_at=_time(_text(started, "release.created_on")),
         finished_at=finished,
-        url=state.get("url") or release.get("url") or f"{api.web_url(repo)}/deployments",
+        url=_text(url, "url"),
     )
 
 
-def _pull_request(raw: dict, merge_commit: str, merged_at: datetime) -> PullRequest:
+def _pull_request(raw: dict[str, object], merge_commit: str, merged_at: datetime) -> PullRequest:
+    number = raw.get("id")
+    if not isinstance(number, int):
+        msg = "Bitbucket's answer has no id."
+        raise Failure(msg)
     return PullRequest(
-        number=raw["id"],
-        title=raw["title"],
-        author=(raw.get("author") or {}).get("display_name", ""),
-        base=raw["destination"]["branch"]["name"],
-        opened_at=_time(raw["created_on"]),
+        number=number,
+        title=_text(raw.get("title"), "title"),
+        author=_text(table(raw.get("author")).get("display_name", ""), "author.display_name"),
+        base=_text(dig(raw, "destination", "branch", "name"), "destination.branch.name"),
+        opened_at=_time(_text(raw.get("created_on"), "created_on")),
         merged_at=merged_at,
         merge_commit=merge_commit,
-        url=raw["links"]["html"]["href"],
+        url=_text(dig(raw, "links", "html", "href"), "links.html.href"),
     )
+
+
+def _text(value: object, field: str) -> str:
+    """value, a field of Bitbucket's answer, which must be text. Raises Failure when it isn't."""
+    if not isinstance(value, str):
+        msg = f"Bitbucket's answer has no {field}."
+        raise Failure(msg)
+    return value
 
 
 def _time(text: str) -> datetime:

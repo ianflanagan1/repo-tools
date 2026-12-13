@@ -19,10 +19,16 @@ def toml_table(text: str) -> dict[str, object]:
 
 def table(value: object) -> dict[str, object]:
     """The value, when it's a table, else an empty one."""
+    found = as_table(value)
+    return {} if found is None else found
+
+
+def as_table(value: object) -> dict[str, object] | None:
+    """The value, when it's a table, else None."""
     try:
         return msgspec.convert(value, type=dict[str, object])
     except msgspec.ValidationError:
-        return {}
+        return None
 
 
 def array(value: object) -> list[object]:

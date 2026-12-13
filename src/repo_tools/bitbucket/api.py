@@ -8,14 +8,16 @@ pushes. A repo is named workspace/slug, the slug being the lower-case name in it
 import base64
 import json
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Iterator
-from typing import Any
+from http import HTTPStatus
+from typing import final
 
 from cli_kit.credentials import Credential, Token
 from cli_kit.outcome import Failure, Precondition
+
+from repo_tools import web
+from repo_tools.loose import array, as_table, dig, json_value, table
 
 BASE_URL = "https://api.bitbucket.org/2.0"
 PAGE = 50  # the most the pull requests endpoint allows; others allow 100
@@ -36,8 +38,8 @@ TOKEN = Token(
     name="Bitbucket API token",
     username="atlassian-email",
     create="Create an API token with scopes at"
-    " https://id.atlassian.com/manage-profile/security/api-tokens, choosing Bitbucket and only"
-    f" these scopes: {', '.join(SCOPES)}.",
+    + " https://id.atlassian.com/manage-profile/security/api-tokens, choosing Bitbucket and only"
+    + f" these scopes: {', '.join(SCOPES)}.",
 )
 
 
@@ -49,75 +51,77 @@ class Forbidden(Failure):
     """Bitbucket answered 403: the token lacks a scope it needs, or the account lacks access."""
 
 
+@final
 class Bitbucket:
     def __init__(self, credential: Credential) -> None:
         pair = f"{credential.username}:{credential.token}".encode()
-        self._auth = f"Basic {base64.b64encode(pair).decode()}"
+        self._auth: str = f"Basic {base64.b64encode(pair).decode()}"
 
     # Repositories
 
-    def repository(self, repo: str) -> dict | None:
+    def repository(self, repo: str) -> dict[str, object] | None:
         """The repo, or None when there's none the token can see."""
         try:
-            return self._send("GET", self._url("repositories", repo))
+            return self._send("GET", self._url("repositories", repo), None)
         except NotFound:
             return None
 
-    def create(self, repo: str, private: bool, description: str, project: str | None) -> None:
+    def create(self, repo: str, *, private: bool, description: str, project: str | None) -> None:
         """Creates the repo, in the workspace's project with key project, or in its default
         project when None."""
-        body: dict = {"scm": "git", "is_private": private, "description": description}
+        body: dict[str, object] = {"scm": "git", "is_private": private, "description": description}
         if project:
             body["project"] = {"key": project}
-        self._send("POST", self._url("repositories", repo), body)
+        _ = self._send("POST", self._url("repositories", repo), body)
 
     def rename(self, repo: str, new_name: str) -> str:
         """Renames the repo, which gives it the slug of the new name, and returns its new
         workspace/slug."""
         renamed = self._send("PUT", self._url("repositories", repo), {"name": new_name})
-        return renamed["full_name"]
+        return _text(renamed, "full_name")
 
     def delete(self, repo: str) -> None:
         """Deletes the repo. The token needs the delete:repository:bitbucket scope."""
-        self._send("DELETE", self._url("repositories", repo))
+        _ = self._send("DELETE", self._url("repositories", repo), None)
 
     # Pipelines
 
     def pipelines_enabled(self, repo: str) -> bool:
         """Whether Pipelines is on. A repo that has never configured it answers 404: off."""
         try:
-            config = self._send("GET", self._url("repositories", repo, "pipelines_config"))
+            config = self._send("GET", self._url("repositories", repo, "pipelines_config"), None)
         except NotFound:
             return False
         return bool(config.get("enabled"))
 
     def enable_pipelines(self, repo: str) -> None:
         url = self._url("repositories", repo, "pipelines_config")
-        self._send("PUT", url, {"enabled": True})
+        _ = self._send("PUT", url, {"enabled": True})
 
-    def pipeline_for(self, repo: str, commit: str) -> dict | None:
+    def pipeline_for(self, repo: str, commit: str) -> dict[str, object] | None:
         """The latest pipeline run on commit, or None while there's none."""
         query = urllib.parse.urlencode(
             {"target.commit.hash": commit, "sort": "-created_on", "pagelen": 1}
         )
-        page = self._send("GET", self._url("repositories", repo, "pipelines") + "?" + query)
-        return next(iter(page.get("values", [])), None)
+        page = self._send("GET", self._url("repositories", repo, "pipelines") + "?" + query, None)
+        return next((table(value) for value in array(page.get("values"))), None)
 
-    def pipelines(self, repo: str) -> Iterator[dict]:
+    def pipelines(self, repo: str) -> Iterator[dict[str, object]]:
         """The repo's pipeline runs, newest first, read only as far as the caller iterates."""
         return self._pages(self._url("repositories", repo, "pipelines") + "?sort=-created_on")
 
-    def pipeline(self, repo: str, uuid: str) -> dict:
-        return self._send("GET", self._url("repositories", repo, "pipelines", uuid))
+    def pipeline(self, repo: str, uuid: str) -> dict[str, object]:
+        return self._send("GET", self._url("repositories", repo, "pipelines", uuid), None)
 
     def failed_step_log(self, repo: str, pipeline: str) -> str:
         """The log of the pipeline's first failed step, or "" when no step failed."""
         steps = self._pages(self._url("repositories", repo, "pipelines", pipeline, "steps"))
         for step in steps:
-            result = step.get("state", {}).get("result", {}).get("name")
-            if result in ("FAILED", "ERROR"):
-                url = self._url("repositories", repo, "pipelines", pipeline, "steps", step["uuid"])
-                return self._send("GET", url + "/log", text=True)
+            result = dig(step, "state", "result", "name")
+            if result in {"FAILED", "ERROR"}:
+                uuid = _text(step, "uuid")
+                url = self._url("repositories", repo, "pipelines", pipeline, "steps", uuid)
+                return self._send_for_text("GET", url + "/log")
         return ""
 
     # Files
@@ -125,25 +129,25 @@ class Bitbucket:
     def file(self, repo: str, revision: str, path: str) -> str | None:
         """The file at path in revision, a branch, tag or commit, or None when it has none."""
         try:
-            return self._send(
-                "GET", self._url("repositories", repo, "src", revision, path), text=True
+            return self._send_for_text(
+                "GET", self._url("repositories", repo, "src", revision, path)
             )
         except NotFound:
             return None
 
     # Delivery
 
-    def environments(self, repo: str) -> list[dict]:
+    def environments(self, repo: str) -> list[dict[str, object]]:
         return list(self._pages(self._url("repositories", repo, "environments") + "/"))
 
-    def deployments(self, repo: str) -> Iterator[dict]:
+    def deployments(self, repo: str) -> Iterator[dict[str, object]]:
         """Every deployment Bitbucket still lists, in its own order. It drops those whose
         pipeline's artifacts have expired."""
         return self._pages(self._url("repositories", repo, "deployments") + "/")
 
     def merged_pull_requests(
         self, repo: str, updated_since: str, base: str | None
-    ) -> Iterator[dict]:
+    ) -> Iterator[dict[str, object]]:
         """Merged pull requests last updated at or after updated_since, an ISO 8601 time, into
         base or any branch, most recently updated first."""
         clauses = ['state = "MERGED"', f"updated_on >= {updated_since}"]
@@ -177,61 +181,66 @@ class Bitbucket:
                 "draft": True,
             },
         )
-        return created["links"]["html"]["href"]
+        return _text(table(dig(created, "links", "html")), "href")
 
-    def commit(self, repo: str, revision: str) -> dict:
-        return self._send("GET", self._url("repositories", repo, "commit", revision))
+    def commit(self, repo: str, revision: str) -> dict[str, object]:
+        return self._send("GET", self._url("repositories", repo, "commit", revision), None)
 
-    def commits(self, repo: str, include: str, exclude: str) -> Iterator[dict]:
+    def commits(self, repo: str, include: str, exclude: str) -> Iterator[dict[str, object]]:
         """The commits reachable from include and not from exclude, newest first."""
         query = urllib.parse.urlencode({"include": include, "exclude": exclude})
         return self._pages(self._url("repositories", repo, "commits") + "?" + query)
 
     # Plumbing
 
-    def _pages(self, url: str) -> Iterator[dict]:
+    def _pages(self, url: str) -> Iterator[dict[str, object]]:
         """Every value in each page of the answer to url, following each page's next link, read
         only as far as the caller iterates."""
         separator = "&" if "?" in url else "?"
-        next_url: str | None = f"{url}{separator}pagelen={PAGE}"
-        while next_url:
-            page = self._send("GET", next_url)
-            yield from page.get("values", [])
+        next_url: object = f"{url}{separator}pagelen={PAGE}"
+        while isinstance(next_url, str) and next_url:
+            page = self._send("GET", next_url, None)
+            yield from (table(value) for value in array(page.get("values")))
             next_url = page.get("next")
 
-    def _send(self, method: str, url: str, body: dict | None = None, text: bool = False) -> Any:
-        """Sends body as JSON, and returns Bitbucket's JSON answer, {} for none, or its answer
-        as text when text is set.
+    def _send(self, method: str, url: str, body: dict[str, object] | None) -> dict[str, object]:
+        """Sends body as JSON, and returns Bitbucket's JSON answer, {} for none, raising as
+        _exchange does."""
+        content = self._exchange(method, url, body, "application/json")
+        return table(json_value(content)) if content.strip() else {}
+
+    def _send_for_text(self, method: str, url: str) -> str:
+        """Bitbucket's answer as text, raising as _exchange does."""
+        return self._exchange(method, url, None, "text/plain, */*")
+
+    def _exchange(self, method: str, url: str, body: dict[str, object] | None, accept: str) -> str:
+        """Sends body as JSON, and returns Bitbucket's answer as text.
 
         Raises Precondition when Bitbucket refuses the token, NotFound when it answers 404, and
         Failure, with Bitbucket's message, for any other error or when it can't be reached.
         """
-        accept = "text/plain, */*" if text else "application/json"
         headers = {"Authorization": self._auth, "Accept": accept}
         if body is not None:
             headers["Content-Type"] = "application/json"
         data = None if body is None else json.dumps(body).encode()
-        request = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(request) as response:
-                content = response.read().decode(errors="replace")
-        except urllib.error.HTTPError as error:
-            messages = _messages(error.read().decode(errors="replace"))
-            if error.code == 401:
-                raise _refused() from None
-            if error.code == 403:
-                raise Forbidden(
-                    "Bitbucket answered 403.",
-                    *messages,
-                    f"The token needs the scopes {', '.join(SCOPES)}, and your account access.",
-                ) from None
-            kind = NotFound if error.code == 404 else Failure
-            raise kind(f"Bitbucket answered {error.code}.", *messages) from None
-        except urllib.error.URLError as error:
-            raise Failure(f"Can't reach {request.host}.", str(error.reason)) from None
-        if text:
-            return content
-        return json.loads(content) if content.strip() else {}
+            response = web.deliver(web.Request(method, url, headers, data))
+        except OSError as error:
+            host = urllib.parse.urlsplit(url).netloc
+            raise Failure(f"Can't reach {host}.", str(error)) from None
+        if response.ok():
+            return response.body.decode(errors="replace")
+        messages = _messages(response.body.decode(errors="replace"))
+        if response.status == HTTPStatus.UNAUTHORIZED:
+            raise _refused()
+        if response.status == HTTPStatus.FORBIDDEN:
+            raise Forbidden(
+                "Bitbucket answered 403.",
+                *messages,
+                f"The token needs the scopes {', '.join(SCOPES)}, and your account access.",
+            )
+        kind = NotFound if response.status == HTTPStatus.NOT_FOUND else Failure
+        raise kind(f"Bitbucket answered {response.status}.", *messages)
 
     @staticmethod
     def _url(*path: str) -> str:
@@ -269,15 +278,27 @@ def _refused() -> Precondition:
     return Precondition(
         "Bitbucket refused the API token.",
         "It must be an API token with scopes, stored under the email you sign in to Atlassian"
-        " with, and not expired. Delete it from the credential store and run again to see how"
-        " to store a new one.",
+        + " with, and not expired. Delete it from the credential store and run again to see how"
+        + " to store a new one.",
     )
 
 
 def _messages(body: str) -> list[str]:
     """Bitbucket's error message and detail, or the body as it is when it isn't its JSON."""
     try:
-        error = json.loads(body).get("error", {})
-    except (ValueError, AttributeError):
+        answer = as_table(json_value(body))
+    except ValueError:
+        answer = None
+    if answer is None:
         return [body.strip()] if body.strip() else []
+    error = table(answer.get("error", {}))
     return [str(error[key]) for key in ("message", "detail") if error.get(key)]
+
+
+def _text(answer: dict[str, object], key: str) -> str:
+    """The text at key in Bitbucket's answer. Raises Failure when it has none."""
+    value = answer.get(key)
+    if not isinstance(value, str):
+        msg = f"Bitbucket's answer has no {key}."
+        raise Failure(msg)
+    return value

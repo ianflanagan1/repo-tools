@@ -13,6 +13,7 @@ from cli_kit.proc import output, run, succeeds
 from repo_tools import clone, description
 from repo_tools.bitbucket import api
 from repo_tools.bitbucket.git_host_api import Bitbucket
+from repo_tools.loose import dig, table
 
 CI_START_ATTEMPTS = 20
 CI_START_INTERVAL = 3  # seconds
@@ -87,6 +88,7 @@ def register(subparsers: cli.Subparsers) -> None:
 
 def publish(
     directory: Path,
+    *,
     private: bool,
     name: str | None,
     model: Model | None,
@@ -118,12 +120,12 @@ def publish(
     # 1. Repo
     visibility = "private" if private else "public"
     if (existing := client.repository(repo)) is not None:
-        actual = "private" if existing["is_private"] else "public"
+        actual = "private" if existing.get("is_private") else "public"
         if actual != visibility:
             raise Precondition(f"{repo} already exists and is {actual}, not {visibility}.")
     else:
         text = description.for_new_repo(directory, slug, model, api.DESCRIPTION_MAX_LENGTH)
-        client.create(repo, private, text, project)
+        client.create(repo, private=private, description=text, project=project)
         outcome.changed(f"Created {repo} ({visibility})")
 
     # 2. Remote
@@ -166,16 +168,25 @@ def _wait_for_ci(client: api.Bitbucket, repo: str, commit: str) -> None:
             "Pipelines runs only on pushes made while it's on: push a new commit to start one.",
         )
 
-    url = f"{api.web_url(repo)}/pipelines/results/{pipeline['build_number']}"
+    url = f"{api.web_url(repo)}/pipelines/results/{pipeline.get('build_number')}"
     deadline = time.monotonic() + CI_TIMEOUT
-    while pipeline["state"]["name"] != "COMPLETED":
+    while dig(pipeline, "state", "name") != "COMPLETED":
         if time.monotonic() > deadline:
             raise Failure(f"The pipeline is still running after an hour: {url}")
         time.sleep(CI_POLL_INTERVAL)
-        pipeline = client.pipeline(repo, pipeline["uuid"])
+        pipeline = client.pipeline(repo, _uuid(pipeline))
 
-    result = pipeline["state"].get("result", {}).get("name")
+    result = table(table(pipeline.get("state")).get("result", {})).get("name")
     if result == "SUCCESSFUL":
         return
-    log = client.failed_step_log(repo, pipeline["uuid"])
+    log = client.failed_step_log(repo, _uuid(pipeline))
     raise Failure(f"The pipeline ended {result}: {url}", *log.splitlines()[-FAILED_LOG_LINES:])
+
+
+def _uuid(pipeline: dict[str, object]) -> str:
+    """The pipeline's uuid. Raises Failure when Bitbucket's answer has none."""
+    uuid = pipeline.get("uuid")
+    if not isinstance(uuid, str):
+        msg = "Bitbucket's answer has no uuid."
+        raise Failure(msg)
+    return uuid

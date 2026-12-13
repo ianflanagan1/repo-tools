@@ -75,7 +75,7 @@ def rename(directory: Path, new_name: str) -> Done | NothingToDo:
         raise Precondition(f"No Bitbucket repo {named} or {target}, or the token can't see it.")
 
     # 1. Bitbucket
-    if current is not None and current["full_name"].lower() != target:
+    if current is not None and str(current.get("full_name")).lower() != target:
         renamed = client.rename(named, new_name).lower()
         if renamed != target:
             raise Precondition(f"Bitbucket named it {renamed}, not {target}.")
@@ -84,15 +84,19 @@ def rename(directory: Path, new_name: str) -> Done | NothingToDo:
     # 2. Origin
     if named != target:
         url = api.renamed_url(origin, target)
-        output("git", "-C", str(directory), "remote", "set-url", "origin", url)
+        _ = output("git", "-C", str(directory), "remote", "set-url", "origin", url)
         outcome.changed(f"Pointed origin at {target}")
 
     # 3. Packagist
     url = api.web_url(target)
-    if (package := manifest.composer_name(directory)) and (stored := packagist.repository(package)):
-        if "bitbucket.org" in stored and api.repo_from_url(stored).lower() != target:
-            packagist.edit_repository(package, url)
-            outcome.changed(f"Pointed {package} on Packagist at {url}")
+    if (
+        (package := manifest.composer_name(directory))
+        and (stored := packagist.repository(package))
+        and "bitbucket.org" in stored
+        and api.repo_from_url(stored).lower() != target
+    ):
+        packagist.edit_repository(package, url)
+        outcome.changed(f"Pointed {package} on Packagist at {url}")
 
     if not outcome.changes():
         return NothingToDo(f"Already named {target}.")

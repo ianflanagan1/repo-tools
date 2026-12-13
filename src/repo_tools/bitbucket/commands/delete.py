@@ -15,8 +15,8 @@ DELETE_TOKEN = Token(
     name="Bitbucket delete token",
     username="atlassian-email",
     create="Create an API token with scopes at"
-    " https://id.atlassian.com/manage-profile/security/api-tokens, choosing Bitbucket and only"
-    " the delete:repository:bitbucket scope.",
+    + " https://id.atlassian.com/manage-profile/security/api-tokens, choosing Bitbucket and only"
+    + " the delete:repository:bitbucket scope.",
     confirm_each_read=True,
 )
 
@@ -62,7 +62,7 @@ def delete(name: str) -> Done:
     if existing is None:
         raise Precondition(f"No Bitbucket repo {repo}, or the token can't see it.")
 
-    visibility = "private" if existing["is_private"] else "public"
+    visibility = "private" if existing.get("is_private") else "public"
     typed = terminal.ask(
         f"Delete {api.web_url(repo)} ({visibility})? This can't be undone.\n"
         f"Type {repo} to confirm: "
