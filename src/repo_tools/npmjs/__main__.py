@@ -6,7 +6,7 @@ from cli_kit import cli
 
 from repo_tools.npmjs.commands import publish, wait
 
-COMMANDS = [publish, wait]
+COMMANDS: list[cli.Command] = [publish, wait]
 
 
 def main(argv: list[str] | None = None) -> int:

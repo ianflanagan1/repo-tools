@@ -1,5 +1,20 @@
-"""packagist publish <dir>
+"""packagist publish <dir>"""
 
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import final
+
+from cli_kit import cli, outcome
+from cli_kit.outcome import Done, NothingToDo, Precondition
+from cli_kit.proc import output
+
+from repo_tools import clone
+from repo_tools.github import api as github
+from repo_tools.packagist import api as packagist
+
+_DESCRIPTION = """\
 Submits a PHP Composer package that is already on GitHub to Packagist, and adds the GitHub
 webhook that keeps Packagist up to date. Each step is skipped when already done, so it is safe
 to re-run after a failure.
@@ -10,27 +25,27 @@ to re-run after a failure.
 The package's origin remote must be a public GitHub repo (run `github publish` first).
 """
 
-import json
-import sys
-from pathlib import Path
 
-from cli_kit import cli, outcome
-from cli_kit.outcome import Done, NothingToDo, Precondition
-from cli_kit.proc import output
+@final
+class _Arguments(argparse.Namespace):
+    """publish's one argument, the directory, which argparse always gives as it's required."""
 
-from repo_tools import clone
-from repo_tools.github import api as github
-from repo_tools.packagist import api as packagist
+    directory: Path
+
+    def __init__(self, *, directory: Path, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "publish",
-        help="submit the package and add the update webhook",
-        description=__doc__.split("\n\n", 1)[1],
+        "submit the package and add the update webhook",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: publish(args.directory),
     )
-    parser.add_argument("dir", type=Path)
-    parser.set_defaults(run=lambda args: publish(args.dir))
+    _ = parser.add_argument("directory", metavar="dir", type=Path)
 
 
 def publish(directory: Path) -> Done | NothingToDo:

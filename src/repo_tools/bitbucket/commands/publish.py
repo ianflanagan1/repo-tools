@@ -1,5 +1,27 @@
-"""bitbucket publish [dir] [repo-name] [--private] [--project <key>] [--no-ci-wait]
+"""bitbucket publish [dir] [repo-name] [--private] [--project <key>] [--no-ci-wait]"""
 
+import argparse
+import time
+from pathlib import Path
+from typing import final
+
+from cli_kit import cli, outcome
+from cli_kit.models import Model
+from cli_kit.outcome import Done, Failure, NothingToDo, Precondition
+from cli_kit.proc import output, run, succeeds
+
+from repo_tools import clone, description
+from repo_tools.bitbucket import api
+from repo_tools.bitbucket.git_host_api import Bitbucket
+
+CI_START_ATTEMPTS = 20
+CI_START_INTERVAL = 3  # seconds
+CI_POLL_INTERVAL = 5  # seconds
+CI_TIMEOUT = 60 * 60  # seconds
+FAILED_LOG_LINES = 50
+
+
+_DESCRIPTION = """\
 Publishes a git repository directory to Bitbucket, in the workspace set in config.toml unless
 repo-name names one, as workspace/name. Each step is skipped when already done, so it is safe to
 re-run after a failure.
@@ -22,47 +44,44 @@ one asked for, the command stops.
 Pipelines runs only on pushes made while it's on, which is why it's turned on before pushing.
 """
 
-import time
-from pathlib import Path
 
-from cli_kit import cli, outcome
-from cli_kit.models import Model
-from cli_kit.outcome import Done, Failure, NothingToDo, Precondition
-from cli_kit.proc import output, run, succeeds
+@final
+class _Arguments(argparse.Namespace):
+    """publish's arguments: the directory, which argparse gives as the current one when it's
+    left out."""
 
-from repo_tools import clone, description
-from repo_tools.bitbucket import api
-from repo_tools.bitbucket.git_host_api import Bitbucket
+    directory: Path
+    name: str | None = None
+    private: bool = False
+    project: str | None = None
+    no_ci_wait: bool = False
 
-CI_START_ATTEMPTS = 20
-CI_START_INTERVAL = 3  # seconds
-CI_POLL_INTERVAL = 5  # seconds
-CI_TIMEOUT = 60 * 60  # seconds
-FAILED_LOG_LINES = 50
+    def __init__(self, *, directory: Path, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "publish",
-        help="create the repo, push, and wait for Pipelines",
-        description=__doc__.split("\n\n", 1)[1],
-    )
-    parser.add_argument("dir", nargs="?", type=Path, default=Path("."))
-    parser.add_argument("name", nargs="?", metavar="repo-name")
-    parser.add_argument("--private", action="store_true", help="create the repo as private")
-    parser.add_argument("--project", help="the key of the workspace project to create it in")
-    parser.add_argument(
-        "--no-ci-wait", action="store_true", help="don't wait for the pipeline on the pushed commit"
-    )
-    parser.set_defaults(
-        run=lambda args: publish(
-            args.dir,
+        "create the repo, push, and wait for Pipelines",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: publish(
+            args.directory,
             private=args.private,
             name=args.name,
             model=description.configured_model(),
             project=args.project,
             wait_for_ci=not args.no_ci_wait,
-        )
+        ),
+    )
+    _ = parser.add_argument("directory", metavar="dir", nargs="?", type=Path, default=Path("."))
+    _ = parser.add_argument("name", nargs="?", metavar="repo-name")
+    _ = parser.add_argument("--private", action="store_true", help="create the repo as private")
+    _ = parser.add_argument("--project", help="the key of the workspace project to create it in")
+    _ = parser.add_argument(
+        "--no-ci-wait", action="store_true", help="don't wait for the pipeline on the pushed commit"
     )
 
 

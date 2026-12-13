@@ -68,9 +68,38 @@ def add_flags(
     parser.add_argument(DEPENDENCIES, action="store_true", help=every)
 
 
-def chosen(args: argparse.Namespace) -> frozenset[Ecosystem]:
+class EcosystemFlags(argparse.Namespace):
+    """The flags add_flags adds, as a command's arguments class declares them: one for each
+    ecosystem, under its value, and dependencies."""
+
+    composer: bool = False
+    npm: bool = False
+    python: bool = False
+    go: bool = False
+    nix: bool = False
+    dependencies: bool = False
+
+
+def chosen(args: EcosystemFlags) -> frozenset[Ecosystem]:
     """The ecosystems the flags add_flags added choose."""
-    return frozenset(e for e in Ecosystem if args.dependencies or getattr(args, e.value))
+    return frozenset(e for e in Ecosystem if args.dependencies or _flag(args, e))
+
+
+def _flag(args: EcosystemFlags, ecosystem: Ecosystem) -> bool:
+    """Whether the ecosystem's own flag was given."""
+    match ecosystem:
+        case Ecosystem.COMPOSER:
+            return args.composer
+        case Ecosystem.NPM:
+            return args.npm
+        case Ecosystem.PYTHON:
+            return args.python
+        case Ecosystem.GO:
+            return args.go
+        case Ecosystem.NIX:
+            return args.nix
+        case _:
+            assert_never(ecosystem)
 
 
 def missing_setting(ecosystem: Ecosystem, settings: Config) -> tuple[str, str] | None:

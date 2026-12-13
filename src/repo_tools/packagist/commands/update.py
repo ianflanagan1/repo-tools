@@ -1,15 +1,9 @@
-"""packagist update <dir>
+"""packagist update <dir>"""
 
-Asks Packagist to update a package it already has from its GitHub repo, then waits until it
-offers every version tag and the latest commit of every branch on origin. Nothing is asked when
-it already does, so it is safe to re-run.
-
-The webhook `packagist publish` adds keeps Packagist up to date on each push; this is for when
-it hasn't, such as a package published before its webhook was added.
-"""
-
+import argparse
 import time
 from pathlib import Path
+from typing import final
 
 from cli_kit import cli, outcome
 from cli_kit.outcome import Done, Failure, NothingToDo, Precondition
@@ -22,14 +16,36 @@ WAIT_SECONDS = 120
 POLL_SECONDS = 5
 
 
+_DESCRIPTION = """\
+Asks Packagist to update a package it already has from its GitHub repo, then waits until it
+offers every version tag and the latest commit of every branch on origin. Nothing is asked when
+it already does, so it is safe to re-run.
+
+The webhook `packagist publish` adds keeps Packagist up to date on each push; this is for when
+it hasn't, such as a package published before its webhook was added.
+"""
+
+
+@final
+class _Arguments(argparse.Namespace):
+    """update's one argument, the directory, which argparse always gives as it's required."""
+
+    directory: Path
+
+    def __init__(self, *, directory: Path, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
+
+
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "update",
-        help="update the package from GitHub, and wait for it",
-        description=__doc__.split("\n\n", 1)[1],
+        "update the package from GitHub, and wait for it",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: update(args.directory),
     )
-    parser.add_argument("dir", type=Path)
-    parser.set_defaults(run=lambda args: update(args.dir))
+    _ = parser.add_argument("directory", metavar="dir", type=Path)
 
 
 def update(directory: Path) -> Done | NothingToDo:

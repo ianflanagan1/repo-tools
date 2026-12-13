@@ -67,6 +67,7 @@ Exit status: 0 all clean, 1 something still needs attention, 2 usage error.
 
 import sys
 from pathlib import Path
+from typing import final
 
 from cli_kit import cli, devbox, outcome
 from cli_kit.colour import GREEN, GREY, RED, YELLOW, Style
@@ -79,11 +80,14 @@ from repo_tools import dependencies
 from repo_tools.dependencies import Ecosystem
 
 
+@final
+class _Arguments(ecosystems.EcosystemFlags):
+    path: str | None = None
+    no_ci_wait: bool = False
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = cli.ArgumentParser(
-        prog="repo-fix",
-        description=__doc__,
-    )
+    parser = cli.ArgumentParser("repo-fix", __doc__, add_help=True)
     parser.add_argument("path", nargs="?", help="default: root in config.toml, or ~/projects")
     parser.add_argument(
         "--no-ci-wait", action="store_true", help="don't wait for CI after publishing"
@@ -96,14 +100,14 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "do so for every kind of dependency, as each flag above does",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     devbox.use_tools()
     chosen = ecosystems.chosen(args)
     settings = ecosystems.settings_for(parser, chosen)
-    args.path = args.path or settings.root
-    path = Path(args.path).expanduser().resolve()
+    given = args.path or settings.root
+    path = Path(given).expanduser().resolve()
     if not path.is_dir():
-        parser.error(f"not a directory: {args.path}")
+        parser.error(f"not a directory: {given}")
 
     root, directories = scan.named_by(path)
     if not directories:

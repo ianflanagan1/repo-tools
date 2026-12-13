@@ -1,14 +1,7 @@
-"""bitbucket delete <repo>
+"""bitbucket delete <repo>"""
 
-Deletes a Bitbucket repo, after you type its full name at the terminal to confirm. This can't be
-undone. repo is workspace/name, or a name in the workspace set in config.toml. The local clone,
-if any, is left alone.
-
-The everyday API token never has the delete scope. Deleting uses a separate token that has
-only that, stored in the system credential store as bitbucket-delete-token (see the README),
-which is read only after you confirm. On macOS, store it so the keychain asks you each time
-it's read.
-"""
+import argparse
+from typing import final
 
 from cli_kit import cli, terminal
 from cli_kit.credentials import Token
@@ -28,14 +21,38 @@ DELETE_TOKEN = Token(
 )
 
 
+_DESCRIPTION = """\
+Deletes a Bitbucket repo, after you type its full name at the terminal to confirm. This can't be
+undone. repo is workspace/name, or a name in the workspace set in config.toml. The local clone,
+if any, is left alone.
+
+The everyday API token never has the delete scope. Deleting uses a separate token that has
+only that, stored in the system credential store as bitbucket-delete-token (see the README),
+which is read only after you confirm. On macOS, store it so the keychain asks you each time
+it's read.
+"""
+
+
+@final
+class _Arguments(argparse.Namespace):
+    """delete's one argument, the repo, which argparse always gives as it's required."""
+
+    repo: str
+
+    def __init__(self, *, repo: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
+
+
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "delete",
-        help="delete a repo, after typed confirmation",
-        description=__doc__.split("\n\n", 1)[1],
+        "delete a repo, after typed confirmation",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: delete(args.repo),
     )
-    parser.add_argument("repo", help="workspace/name, or a name in the configured workspace")
-    parser.set_defaults(run=lambda args: delete(args.repo))
+    _ = parser.add_argument("repo", help="workspace/name, or a name in the configured workspace")
 
 
 def delete(name: str) -> Done:

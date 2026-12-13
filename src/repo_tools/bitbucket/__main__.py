@@ -8,7 +8,13 @@ from repo_tools import git_host_commands
 from repo_tools.bitbucket.commands import delete, publish, release, rename
 from repo_tools.bitbucket.git_host_api import Bitbucket
 
-COMMANDS = [publish, release, rename, delete, *git_host_commands.commands(Bitbucket)]
+COMMANDS: list[cli.Command] = [
+    publish,
+    release,
+    rename,
+    delete,
+    *git_host_commands.commands(Bitbucket),
+]
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,5 +1,14 @@
-"""github archive <repo>
+"""github archive <repo>"""
 
+import argparse
+from typing import final
+
+from cli_kit import cli
+from cli_kit.outcome import Done, NothingToDo, Precondition
+
+from repo_tools.github import api
+
+_DESCRIPTION = """\
 Archives a GitHub repo, making it read-only. repo is owner/name, or a name owned by the account
 gh is logged in as. Skipped when the repo is already archived.
 
@@ -7,20 +16,27 @@ It uses gh's own login: archiving needs no scope that publishing doesn't, and yo
 in the repo's settings.
 """
 
-from cli_kit import cli
-from cli_kit.outcome import Done, NothingToDo, Precondition
 
-from repo_tools.github import api
+@final
+class _Arguments(argparse.Namespace):
+    """archive's one argument, the repo, which argparse always gives as it's required."""
+
+    repo: str
+
+    def __init__(self, *, repo: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "archive",
-        help="archive a repo, making it read-only",
-        description=__doc__.split("\n\n", 1)[1],
+        "archive a repo, making it read-only",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: archive(args.repo),
     )
-    parser.add_argument("repo", help="owner/name, or a name owned by you")
-    parser.set_defaults(run=lambda args: archive(args.repo))
+    _ = parser.add_argument("repo", help="owner/name, or a name owned by you")
 
 
 def archive(name: str) -> Done | NothingToDo:

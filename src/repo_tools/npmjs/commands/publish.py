@@ -1,5 +1,19 @@
-"""npmjs publish <dir>
+"""npmjs publish <dir>"""
 
+import argparse
+import json
+from pathlib import Path
+from typing import final
+
+from cli_kit import cli, outcome
+from cli_kit.outcome import Done, NothingToDo, Precondition
+from cli_kit.proc import output
+
+from repo_tools import clone, versions
+from repo_tools.github import api as github
+from repo_tools.npmjs import api as npm
+
+_DESCRIPTION = """\
 Puts an npm package that is already on GitHub onto npm, and trusts its GitHub Actions
 workflow .github/workflows/publish.yml to publish each version tag from then on. Each step is
 skipped when already done, so it is safe to re-run after a failure.
@@ -14,26 +28,27 @@ uncommitted changes (run `github release` first). npm runs from the package's de
 in as you there, and asks for a one-time password.
 """
 
-import json
-from pathlib import Path
 
-from cli_kit import cli, outcome
-from cli_kit.outcome import Done, NothingToDo, Precondition
-from cli_kit.proc import output
+@final
+class _Arguments(argparse.Namespace):
+    """publish's one argument, the directory, which argparse always gives as it's required."""
 
-from repo_tools import clone, versions
-from repo_tools.github import api as github
-from repo_tools.npmjs import api as npm
+    directory: Path
+
+    def __init__(self, *, directory: Path, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "publish",
-        help="publish the package's first version and trust its publish workflow",
-        description=__doc__.split("\n\n", 1)[1],
+        "publish the package's first version and trust its publish workflow",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: publish(args.directory),
     )
-    parser.add_argument("dir", type=Path)
-    parser.set_defaults(run=lambda args: publish(args.dir))
+    _ = parser.add_argument("directory", metavar="dir", type=Path)
 
 
 def publish(directory: Path) -> Done | NothingToDo:

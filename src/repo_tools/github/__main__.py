@@ -17,7 +17,7 @@ from repo_tools.github.commands import (
 )
 from repo_tools.github.git_host_api import GitHub
 
-COMMANDS = [
+COMMANDS: list[cli.Command] = [
     publish,
     release,
     rename,

@@ -1,5 +1,14 @@
-"""github visibility <repo> public|private
+"""github visibility <repo> public|private"""
 
+import argparse
+from typing import final
+
+from cli_kit import cli
+from cli_kit.outcome import Done, NothingToDo, Precondition
+
+from repo_tools.github import api
+
+_DESCRIPTION = """\
 Makes a GitHub repo public or private. repo is owner/name, or a name owned by the account gh is
 logged in as. Skipped when the repo already has that visibility.
 
@@ -8,21 +17,31 @@ command of its own, rather than part of `github edit`, so that edit can stay all
 can't.
 """
 
-from cli_kit import cli
-from cli_kit.outcome import Done, NothingToDo, Precondition
 
-from repo_tools.github import api
+@final
+class _Arguments(argparse.Namespace):
+    """visibility's arguments, the repo and the visibility, which argparse always gives as they're
+    required."""
+
+    repo: str
+    visibility: str
+
+    def __init__(self, *, repo: str, visibility: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
+        self.visibility = visibility
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "visibility",
-        help="make a repo public or private",
-        description=__doc__.split("\n\n", 1)[1],
+        "make a repo public or private",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: set_visibility(args.repo, args.visibility),
     )
-    parser.add_argument("repo", help="owner/name, or a name owned by you")
-    parser.add_argument("visibility", choices=["public", "private"])
-    parser.set_defaults(run=lambda args: set_visibility(args.repo, args.visibility))
+    _ = parser.add_argument("repo", help="owner/name, or a name owned by you")
+    _ = parser.add_argument("visibility", choices=["public", "private"])
 
 
 def set_visibility(name: str, visibility: str) -> Done | NothingToDo:

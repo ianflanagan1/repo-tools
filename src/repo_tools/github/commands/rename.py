@@ -1,5 +1,18 @@
-"""github rename <dir> <new-name>
+"""github rename <dir> <new-name>"""
 
+import argparse
+from pathlib import Path
+from typing import final
+
+from cli_kit import cli, outcome
+from cli_kit.outcome import Done, NothingToDo, Precondition
+from cli_kit.proc import output
+
+from repo_tools import clone, manifest
+from repo_tools.github import api
+from repo_tools.packagist import api as packagist
+
+_DESCRIPTION = """\
 Renames the GitHub repo that a clone's origin names, keeping its owner, and everything that
 names it. Each step is skipped when already done, so it is safe to re-run after a failure.
 
@@ -13,26 +26,31 @@ takes the old name. Packagist matches the webhook's pushes to a package by its r
 so it is pointed at the new one too. The clone's directory keeps its name.
 """
 
-from pathlib import Path
 
-from cli_kit import cli, outcome
-from cli_kit.outcome import Done, NothingToDo, Precondition
-from cli_kit.proc import output
+@final
+class _Arguments(argparse.Namespace):
+    """rename's arguments, the directory and the new name, which argparse always gives as they're
+    required."""
 
-from repo_tools import clone, manifest
-from repo_tools.github import api
-from repo_tools.packagist import api as packagist
+    directory: Path
+    name: str
+
+    def __init__(self, *, directory: Path, name: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
+        self.name = name
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "rename",
-        help="rename the repo, its origin remote and its Packagist URL",
-        description=__doc__.split("\n\n", 1)[1],
+        "rename the repo, its origin remote and its Packagist URL",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: rename(args.directory, args.name),
     )
-    parser.add_argument("dir", type=Path)
-    parser.add_argument("name", metavar="new-name", help="the new name, without the owner")
-    parser.set_defaults(run=lambda args: rename(args.dir, args.name))
+    _ = parser.add_argument("directory", metavar="dir", type=Path)
+    _ = parser.add_argument("name", metavar="new-name", help="the new name, without the owner")
 
 
 def rename(directory: Path, new_name: str) -> Done | NothingToDo:

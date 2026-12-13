@@ -1,12 +1,9 @@
-"""npmjs wait <dir>
+"""npmjs wait <dir>"""
 
-Waits until npm has every version tag on origin, which the publish workflow publishes once
-`github release` pushes it. Tags older than the package's first version on npm don't count.
-Nothing is waited for when npm already has them all, so it is safe to re-run.
-"""
-
+import argparse
 import time
 from pathlib import Path
+from typing import final
 
 from cli_kit import cli
 from cli_kit.outcome import Done, Failure, NothingToDo, Precondition
@@ -20,14 +17,33 @@ WAIT_SECONDS = 600
 POLL_SECONDS = 10
 
 
+_DESCRIPTION = """\
+Waits until npm has every version tag on origin, which the publish workflow publishes once
+`github release` pushes it. Tags older than the package's first version on npm don't count.
+Nothing is waited for when npm already has them all, so it is safe to re-run.
+"""
+
+
+@final
+class _Arguments(argparse.Namespace):
+    """wait's one argument, the directory, which argparse always gives as it's required."""
+
+    directory: Path
+
+    def __init__(self, *, directory: Path, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
+
+
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "wait",
-        help="wait until npm has every version tag",
-        description=__doc__.split("\n\n", 1)[1],
+        "wait until npm has every version tag",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: wait(args.directory),
     )
-    parser.add_argument("dir", type=Path)
-    parser.set_defaults(run=lambda args: wait(args.dir))
+    _ = parser.add_argument("directory", metavar="dir", type=Path)
 
 
 def wait(directory: Path) -> Done | NothingToDo:

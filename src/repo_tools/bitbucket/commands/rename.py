@@ -1,19 +1,9 @@
-"""bitbucket rename <dir> <new-name>
+"""bitbucket rename <dir> <new-name>"""
 
-Renames the Bitbucket repo that a clone's origin names, keeping its workspace, and everything
-that names it. Each step is skipped when already done, so it is safe to re-run after a failure.
-
-    1. Rename the Bitbucket repo, which gives it the new name's slug
-    2. Point the origin remote at the new slug
-    3. Point the package on Packagist at the new URL, when the clone is a Composer package that
-       Packagist has from this repo. This needs the Packagist main token (see the README).
-
-Bitbucket doesn't redirect the old slug, for git or its API, so other clones must be pointed
-at the new one. The clone's directory keeps its name.
-"""
-
+import argparse
 import re
 from pathlib import Path
+from typing import final
 
 from cli_kit import cli, outcome
 from cli_kit.outcome import Done, NothingToDo, Precondition
@@ -26,15 +16,44 @@ from repo_tools.packagist import api as packagist
 NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
+_DESCRIPTION = """\
+Renames the Bitbucket repo that a clone's origin names, keeping its workspace, and everything
+that names it. Each step is skipped when already done, so it is safe to re-run after a failure.
+
+    1. Rename the Bitbucket repo, which gives it the new name's slug
+    2. Point the origin remote at the new slug
+    3. Point the package on Packagist at the new URL, when the clone is a Composer package that
+       Packagist has from this repo. This needs the Packagist main token (see the README).
+
+Bitbucket doesn't redirect the old slug, for git or its API, so other clones must be pointed
+at the new one. The clone's directory keeps its name.
+"""
+
+
+@final
+class _Arguments(argparse.Namespace):
+    """rename's arguments, the directory and the new name, which argparse always gives as they're
+    required."""
+
+    directory: Path
+    name: str
+
+    def __init__(self, *, directory: Path, name: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
+        self.name = name
+
+
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "rename",
-        help="rename the repo, its origin remote and its Packagist URL",
-        description=__doc__.split("\n\n", 1)[1],
+        "rename the repo, its origin remote and its Packagist URL",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: rename(args.directory, args.name),
     )
-    parser.add_argument("dir", type=Path)
-    parser.add_argument("name", metavar="new-name", help="the new name, without the workspace")
-    parser.set_defaults(run=lambda args: rename(args.dir, args.name))
+    _ = parser.add_argument("directory", metavar="dir", type=Path)
+    _ = parser.add_argument("name", metavar="new-name", help="the new name, without the workspace")
 
 
 def rename(directory: Path, new_name: str) -> Done | NothingToDo:

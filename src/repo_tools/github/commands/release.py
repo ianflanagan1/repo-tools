@@ -1,5 +1,17 @@
-"""github release <dir> <patch|minor|major>
+"""github release <dir> <patch|minor|major>"""
 
+import argparse
+from pathlib import Path
+from typing import final
+
+from cli_kit import cli, outcome
+from cli_kit.outcome import Done, NothingToDo, Precondition
+from cli_kit.proc import output, succeeds
+
+from repo_tools import clone, versions
+from repo_tools.github import api
+
+_DESCRIPTION = """\
 Releases HEAD of a clone as the next version, which Packagist and other registries that read
 git tags then offer. Each step is skipped when already done, so it is safe to re-run after a
 failure; a HEAD that already has a version tag is released as that version, whatever level is
@@ -16,25 +28,31 @@ Origin's tags are fetched first, so one pushed from elsewhere counts. HEAD must 
 already, so the release is of what's on GitHub. An existing tag is never moved.
 """
 
-from pathlib import Path
 
-from cli_kit import cli, outcome
-from cli_kit.outcome import Done, NothingToDo, Precondition
-from cli_kit.proc import output, succeeds
+@final
+class _Arguments(argparse.Namespace):
+    """release's arguments, the directory and the level, which argparse always gives as they're
+    required."""
 
-from repo_tools import clone, versions
-from repo_tools.github import api
+    directory: Path
+    level: str
+
+    def __init__(self, *, directory: Path, level: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
+        self.level = level
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "release",
-        help="tag HEAD as the next version, push it, and create the GitHub release",
-        description=__doc__.split("\n\n", 1)[1],
+        "tag HEAD as the next version, push it, and create the GitHub release",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: release(args.directory, args.level),
     )
-    parser.add_argument("dir", type=Path)
-    parser.add_argument("level", choices=versions.LEVELS)
-    parser.set_defaults(run=lambda args: release(args.dir, args.level))
+    _ = parser.add_argument("directory", metavar="dir", type=Path)
+    _ = parser.add_argument("level", choices=versions.LEVELS)
 
 
 def release(directory: Path, level: str) -> Done | NothingToDo:

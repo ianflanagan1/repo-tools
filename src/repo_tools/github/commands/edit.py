@@ -1,5 +1,14 @@
-"""github edit <repo> [--description <text>] [--add-topic <topic>]...
+"""github edit <repo> [--description <text>] [--add-topic <topic>]..."""
 
+import argparse
+from typing import final
+
+from cli_kit import cli
+from cli_kit.outcome import Done, NothingToDo, Precondition
+
+from repo_tools.github import api
+
+_DESCRIPTION = """\
 Sets a GitHub repo's description and adds topics to it. repo is owner/name, or a name owned by
 the account gh is logged in as. Only what differs is sent, and nothing is done when the repo
 already matches.
@@ -8,21 +17,33 @@ It changes nothing else: not the visibility, the name or the settings, which `gh
 could also change.
 """
 
-from cli_kit import cli
-from cli_kit.outcome import Done, NothingToDo, Precondition
 
-from repo_tools.github import api
+@final
+class _Arguments(argparse.Namespace):
+    """edit's arguments: the repo, which argparse always gives as it's required, and the topics,
+    which it gives as a list, empty unless --add-topic is."""
+
+    repo: str
+    description: str | None = None
+    topics: list[str]
+
+    def __init__(self, *, repo: str, topics: list[str], **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
+        self.topics = topics
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "edit",
-        help="set a repo's description and add topics",
-        description=__doc__.split("\n\n", 1)[1],
+        "set a repo's description and add topics",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: edit(args.repo, args.description, args.topics),
     )
-    parser.add_argument("repo", help="owner/name, or a name owned by you")
-    parser.add_argument("--description", help="the repo's new description")
-    parser.add_argument(
+    _ = parser.add_argument("repo", help="owner/name, or a name owned by you")
+    _ = parser.add_argument("--description", help="the repo's new description")
+    _ = parser.add_argument(
         "--add-topic",
         dest="topics",
         action="append",
@@ -30,7 +51,6 @@ def register(subparsers: cli.Subparsers) -> None:
         metavar="topic",
         help="a topic to add; repeat for more",
     )
-    parser.set_defaults(run=lambda args: edit(args.repo, args.description, args.topics))
 
 
 def edit(name: str, description: str | None, topics: list[str]) -> Done | NothingToDo:

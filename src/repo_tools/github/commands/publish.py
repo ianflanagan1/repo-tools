@@ -1,5 +1,25 @@
-"""github publish [dir] [repo-name] [--private] [--no-ci-wait]
+"""github publish [dir] [repo-name] [--private] [--no-ci-wait]"""
 
+import argparse
+import subprocess
+import time
+from pathlib import Path
+from typing import final
+
+from cli_kit import cli, outcome
+from cli_kit.models import Model
+from cli_kit.outcome import Done, Failure, NothingToDo, Precondition
+from cli_kit.proc import output, run, succeeds
+
+from repo_tools import clone, description
+from repo_tools.github import api
+
+CI_START_ATTEMPTS = 20
+CI_START_INTERVAL = 3  # seconds
+FAILED_LOG_LINES = 50
+
+
+_DESCRIPTION = """\
 Publishes a git repository directory to GitHub, under the account gh is logged in as. Each step
 is skipped when already done, so it is safe to re-run after a failure.
 
@@ -17,43 +37,41 @@ that fails. An existing repo is never edited: if its visibility differs from the
 the command stops.
 """
 
-import subprocess
-import time
-from pathlib import Path
 
-from cli_kit import cli, outcome
-from cli_kit.models import Model
-from cli_kit.outcome import Done, Failure, NothingToDo, Precondition
-from cli_kit.proc import output, run, succeeds
+@final
+class _Arguments(argparse.Namespace):
+    """publish's arguments: the directory, which argparse gives as the current one when it's
+    left out."""
 
-from repo_tools import clone, description
-from repo_tools.github import api
+    directory: Path
+    name: str | None = None
+    private: bool = False
+    no_ci_wait: bool = False
 
-CI_START_ATTEMPTS = 20
-CI_START_INTERVAL = 3  # seconds
-FAILED_LOG_LINES = 50
+    def __init__(self, *, directory: Path, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.directory = directory
 
 
 def register(subparsers: cli.Subparsers) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "publish",
-        help="create the repo, push, and wait for CI",
-        description=__doc__.split("\n\n", 1)[1],
-    )
-    parser.add_argument("dir", nargs="?", type=Path, default=Path("."))
-    parser.add_argument("name", nargs="?", metavar="repo-name")
-    parser.add_argument("--private", action="store_true", help="create the repo as private")
-    parser.add_argument(
-        "--no-ci-wait", action="store_true", help="don't wait for the CI run on the pushed commit"
-    )
-    parser.set_defaults(
-        run=lambda args: publish(
-            args.dir,
+        "create the repo, push, and wait for CI",
+        _DESCRIPTION,
+        _Arguments,
+        lambda args: publish(
+            args.directory,
             "private" if args.private else "public",
             args.name,
             description.configured_model(),
             wait_for_ci=not args.no_ci_wait,
-        )
+        ),
+    )
+    _ = parser.add_argument("directory", metavar="dir", nargs="?", type=Path, default=Path("."))
+    _ = parser.add_argument("name", nargs="?", metavar="repo-name")
+    _ = parser.add_argument("--private", action="store_true", help="create the repo as private")
+    _ = parser.add_argument(
+        "--no-ci-wait", action="store_true", help="don't wait for the CI run on the pushed commit"
     )
 
 

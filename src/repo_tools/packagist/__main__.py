@@ -6,7 +6,7 @@ from cli_kit import cli
 
 from repo_tools.packagist.commands import publish, update
 
-COMMANDS = [publish, update]
+COMMANDS: list[cli.Command] = [publish, update]
 
 
 def main(argv: list[str] | None = None) -> int:

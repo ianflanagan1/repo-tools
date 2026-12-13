@@ -12,10 +12,10 @@ from repo_list.config import Config
 from repo_tools.dependencies import Ecosystem, Name
 
 
-def parsed(*argv: str) -> argparse.Namespace:
+def parsed(*argv: str) -> ecosystems.EcosystemFlags:
     parser = argparse.ArgumentParser()
     ecosystems.add_flags(parser, lambda e: "", "")
-    return parser.parse_args(argv)
+    return parser.parse_args(argv, namespace=ecosystems.EcosystemFlags())
 
 
 # --- Flags

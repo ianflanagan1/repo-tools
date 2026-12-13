@@ -57,6 +57,7 @@ Exit status: 0 all clean, 1 something needs attention, 2 usage error.
 """
 
 from pathlib import Path
+from typing import final
 
 from cli_kit import cli, devbox, outcome
 
@@ -64,11 +65,15 @@ from repo_list import ask_integration, ecosystems, plugins, report, scan
 from repo_tools import dependencies
 
 
+@final
+class _Arguments(ecosystems.EcosystemFlags):
+    path: str | None = None
+    fetch: bool = False
+    all: bool = False
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = cli.ArgumentParser(
-        prog="repo-list",
-        description=__doc__,
-    )
+    parser = cli.ArgumentParser("repo-list", __doc__, add_help=True)
     parser.add_argument(
         "path",
         nargs="?",
@@ -91,14 +96,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="list clean repositories too",
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(argv, namespace=_Arguments())
     devbox.use_tools()
     chosen = ecosystems.chosen(args)
     settings = ecosystems.settings_for(parser, chosen)
-    args.path = args.path or settings.root
-    path = Path(args.path).expanduser().resolve()
+    given = args.path or settings.root
+    path = Path(given).expanduser().resolve()
     if not path.is_dir():
-        parser.error(f"not a directory: {args.path}")
+        parser.error(f"not a directory: {given}")
 
     root, directories = scan.named_by(path)
     if not directories:

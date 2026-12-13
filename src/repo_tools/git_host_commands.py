@@ -20,6 +20,7 @@ import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
+from typing import final
 
 from cli_kit import cli
 from cli_kit.outcome import NothingToDo
@@ -29,89 +30,155 @@ from repo_tools.git_host_api import GitHostApi
 DEFAULT_DAYS = 30
 
 
+@final
 @dataclass(frozen=True)
 class Command:
-    """A command module's shape, as cli.run takes it, for a command made for one git host."""
+    """A command module's shape, as cli.run takes it, for a command made for one git host: add
+    adds it, for the git host's API that git_host makes."""
 
-    register: Callable[[cli.Subparsers], None]
+    add: Callable[[cli.Subparsers, Callable[[], GitHostApi]], None]
+    git_host: Callable[[], GitHostApi]
+
+    def register(self, subparsers: cli.Subparsers) -> None:
+        self.add(subparsers, self.git_host)
 
 
 def commands(git_host: Callable[[], GitHostApi]) -> list[Command]:
     """The url and delivery commands for the git host's API that git_host makes. It's called only
     when one runs."""
     return [
-        Command(lambda subparsers: _url(subparsers, git_host)),
-        Command(lambda subparsers: _environments(subparsers, git_host)),
-        Command(lambda subparsers: _deployments(subparsers, git_host)),
-        Command(lambda subparsers: _merged(subparsers, git_host)),
-        Command(lambda subparsers: _commits(subparsers, git_host)),
+        Command(_url, git_host),
+        Command(_environments, git_host),
+        Command(_deployments, git_host),
+        Command(_merged, git_host),
+        Command(_commits, git_host),
     ]
 
 
+@final
+class _RepoArguments(argparse.Namespace):
+    """url's and environments' one argument, the repo, which argparse always gives as it's
+    required."""
+
+    repo: str
+
+    def __init__(self, *, repo: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
+
+
+@final
+class _DeploymentsArguments(argparse.Namespace):
+    """deployments' arguments: the repo and the environment, which argparse always gives as
+    they're required, and --since."""
+
+    repo: str
+    environment: str
+    since: datetime | None = None
+
+    def __init__(self, *, repo: str, environment: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
+        self.environment = environment
+
+
+@final
+class _MergedArguments(argparse.Namespace):
+    """merged's arguments: the repo, which argparse always gives as it's required, --base and
+    --since."""
+
+    repo: str
+    base: str | None = None
+    since: datetime | None = None
+
+    def __init__(self, *, repo: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
+
+
+@final
+class _CommitsArguments(argparse.Namespace):
+    """commits' arguments, the repo, base and head, which argparse always gives as they're
+    required."""
+
+    repo: str
+    base: str
+    head: str
+
+    def __init__(self, *, repo: str, base: str, head: str, **parsed: object) -> None:
+        super().__init__(**parsed)
+        self.repo = repo
+        self.base = base
+        self.head = head
+
+
 def _url(subparsers: cli.Subparsers, git_host: Callable[[], GitHostApi]) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "url",
-        help="print the SSH URL git reaches the repo at",
-        description="Prints the repo's full name and the SSH URL git reaches it at, the one"
-        " publish adds as origin, as one JSON object. A bare name is in the default owner: on"
-        " GitHub the account gh is logged in as. The URL is made from the name alone, so the repo"
-        " needn't exist yet.",
+        "print the SSH URL git reaches the repo at",
+        "Prints the repo's full name and the SSH URL git reaches it at, the one"
+        + " publish adds as origin, as one JSON object. A bare name is in the default owner: on"
+        + " GitHub the account gh is logged in as. The URL is made from the name alone, so the"
+        + " repo needn't exist yet.",
+        _RepoArguments,
+        lambda args: url(git_host(), args.repo),
     )
-    parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
-    parser.set_defaults(run=lambda args: url(git_host(), args.repo))
+    _ = parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
 
 
 def _environments(subparsers: cli.Subparsers, git_host: Callable[[], GitHostApi]) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "environments",
-        help="list the repo's deployment environments",
-        description="Lists the repo's deployment environments, one JSON object per line.",
+        "list the repo's deployment environments",
+        "Lists the repo's deployment environments, one JSON object per line.",
+        _RepoArguments,
+        lambda args: environments(git_host(), args.repo),
     )
-    parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
-    parser.set_defaults(run=lambda args: environments(git_host(), args.repo))
+    _ = parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
 
 
 def _deployments(subparsers: cli.Subparsers, git_host: Callable[[], GitHostApi]) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "deployments",
-        help="list the deployments to an environment, newest first",
-        description="Lists the deployments to an environment, matched ignoring case, started"
-        " since a date, newest first, one JSON object per line. Each has its commit, its status"
-        " (succeeded, failed, stopped or in_progress) and when it started and finished.",
+        "list the deployments to an environment, newest first",
+        "Lists the deployments to an environment, matched ignoring case, started"
+        + " since a date, newest first, one JSON object per line. Each has its commit, its status"
+        + " (succeeded, failed, stopped or in_progress) and when it started and finished.",
+        _DeploymentsArguments,
+        lambda args: deployments(git_host(), args.repo, args.environment, args.since),
     )
-    parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
-    parser.add_argument("environment", help="such as production")
+    _ = parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
+    _ = parser.add_argument("environment", help="such as production")
     _since(parser)
-    parser.set_defaults(
-        run=lambda args: deployments(git_host(), args.repo, args.environment, args.since)
-    )
 
 
 def _merged(subparsers: cli.Subparsers, git_host: Callable[[], GitHostApi]) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "merged",
-        help="list the pull requests merged since a date, newest first",
-        description="Lists the pull requests merged since a date, newest first, one JSON object"
-        " per line, each with when it opened and merged and the commit it merged as.",
+        "list the pull requests merged since a date, newest first",
+        "Lists the pull requests merged since a date, newest first, one JSON object"
+        + " per line, each with when it opened and merged and the commit it merged as.",
+        _MergedArguments,
+        lambda args: merged(git_host(), args.repo, args.since, args.base),
     )
-    parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
-    parser.add_argument("--base", help="only those merged into this branch")
+    _ = parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
+    _ = parser.add_argument("--base", help="only those merged into this branch")
     _since(parser)
-    parser.set_defaults(run=lambda args: merged(git_host(), args.repo, args.since, args.base))
 
 
 def _commits(subparsers: cli.Subparsers, git_host: Callable[[], GitHostApi]) -> None:
-    parser = subparsers.add_parser(
+    parser = subparsers.add_command(
         "commits",
-        help="list the commits in head and not in base, newest first",
-        description="Lists the commits reachable from head and not from base, as `git log"
-        " base..head` does, newest first, one JSON object per line, each with when it was"
-        " written. Between two deployments' commits, it's what the later one shipped.",
+        "list the commits in head and not in base, newest first",
+        "Lists the commits reachable from head and not from base, as `git log"
+        + " base..head` does, newest first, one JSON object per line, each with when it was"
+        + " written. Between two deployments' commits, it's what the later one shipped.",
+        _CommitsArguments,
+        lambda args: commits(git_host(), args.repo, args.base, args.head),
     )
-    parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
-    parser.add_argument("base", help="a commit, branch or tag")
-    parser.add_argument("head", help="a commit, branch or tag")
-    parser.set_defaults(run=lambda args: commits(git_host(), args.repo, args.base, args.head))
+    _ = parser.add_argument("repo", help="owner/name, or a bare name in the default owner")
+    _ = parser.add_argument("base", help="a commit, branch or tag")
+    _ = parser.add_argument("head", help="a commit, branch or tag")
 
 
 def url(git_host: GitHostApi, name: str) -> NothingToDo:
