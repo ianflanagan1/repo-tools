@@ -44,11 +44,9 @@ Dependency is a closed family: what differs by kind belongs in functions that ma
 icon, so a new kind fails the type check until each has a case for it.
 """
 
-import json
 import os
 import re
 import subprocess
-import tomllib
 from collections.abc import Iterable, Iterator, Set
 from dataclasses import dataclass
 from enum import Enum
@@ -57,6 +55,7 @@ from typing import assert_never, final
 from urllib.parse import unquote, urlsplit
 
 from repo_tools import versions
+from repo_tools.loose import array, dig, json_value, table, toml_table
 
 NIX = ("nix", "--extra-experimental-features", "nix-command flakes")
 """Nix, with flakes, whether or not its config turns them on."""
@@ -229,17 +228,18 @@ def flake_inputs(text: str) -> list[FlakeInput]:
     tarball or the flake registry, nor one that follows another input's. A lock file that can't be
     parsed holds none."""
     try:
-        lock = _table(json.loads(text))
+        lock = table(json_value(text))
     except ValueError:
         return []
-    nodes = _table(lock.get("nodes"))
-    root = _table(nodes.get(lock.get("root")))
-    found = []
-    for key in _table(root.get("inputs")).values():
-        node = _table(nodes.get(key)) if isinstance(key, str) else {}
-        original = _table(node.get("original"))
+    nodes = table(lock.get("nodes"))
+    root_key = lock.get("root")
+    root = table(nodes.get(root_key)) if isinstance(root_key, str) else {}
+    found: list[FlakeInput] = []
+    for key in table(root.get("inputs")).values():
+        node = table(nodes.get(key)) if isinstance(key, str) else {}
+        original = table(node.get("original"))
         source = _git_source(original)
-        rev = _table(node.get("locked")).get("rev")
+        rev = table(node.get("locked")).get("rev")
         if source and isinstance(rev, str):
             ref = original.get("ref")
             tag = isinstance(ref, str) and versions.is_version(ref.removeprefix("refs/tags/"))
@@ -350,16 +350,18 @@ def offers_outputs(project: Path) -> bool:
     ]
     env = {**os.environ, _FLAKE_ENV: f"git+{project.absolute().as_uri()}"}
     try:
-        result = subprocess.run(command, capture_output=True, text=True, env=env)
-        outputs = json.loads(result.stdout) if result.returncode == 0 else []
+        result = subprocess.run(command, capture_output=True, text=True, env=env, check=False)
+        outputs: object = json_value(result.stdout) if result.returncode == 0 else []
     except (OSError, ValueError):
         return False
-    return any(o not in _FOR_WORKING_ON_IT for o in _list(outputs) if isinstance(o, str))
+    return any(o not in _FOR_WORKING_ON_IT for o in array(outputs) if isinstance(o, str))
 
 
 def _git(project: Path, *args: str) -> str:
     """What git wrote, or "" if it failed."""
-    result = subprocess.run(["git", "-C", str(project), *args], capture_output=True, text=True)
+    result = subprocess.run(
+        ["git", "-C", str(project), *args], capture_output=True, text=True, check=False
+    )
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
@@ -371,15 +373,14 @@ def _composer_pinned(project: Path) -> Iterator[Name]:
     composer = _json(project / "composer.json")
     lock = _json(project / "composer.lock")
     from_path = {
-        locked["name"].lower()
+        name.lower()
         for section in ("packages", "packages-dev")
-        for locked in _list(lock.get(section))
-        if isinstance(locked, dict)
-        and isinstance(locked.get("name"), str)
-        and _dig(locked, "dist", "type") == "path"
+        for locked in array(lock.get(section))
+        if isinstance(name := table(locked).get("name"), str)
+        and dig(locked, "dist", "type") == "path"
     }
     for section in ("require", "require-dev"):
-        for name in _table(composer.get(section)):
+        for name in table(composer.get(section)):
             if name.lower() not in from_path:
                 yield Name(Ecosystem.COMPOSER, name.lower())
 
@@ -387,7 +388,7 @@ def _composer_pinned(project: Path) -> Iterator[Name]:
 def _npm_pinned(project: Path) -> Iterator[Name]:
     manifest = _json(project / "package.json")
     for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
-        for name, spec in _table(manifest.get(section)).items():
+        for name, spec in table(manifest.get(section)).items():
             if isinstance(spec, str) and not spec.startswith(_PATH_SPECS):
                 yield Name(Ecosystem.NPM, name)
 
@@ -396,8 +397,8 @@ def _python_pinned(project: Path) -> Iterator[Name]:
     pyproject = _toml(project / "pyproject.toml")
     from_git = {
         normalise(name)
-        for name, source in _table(_dig(pyproject, "tool", "uv", "sources")).items()
-        if any(isinstance(s, dict) and "git" in s for s in _list(source) or [source])
+        for name, source in table(dig(pyproject, "tool", "uv", "sources")).items()
+        if any("git" in table(s) for s in array(source) or [source])
     }
     for requirement in _requirements(pyproject):
         if match := _REQUIREMENT.match(requirement):
@@ -422,13 +423,17 @@ def _nix_pinned(project: Path) -> Iterator[Name]:
         yield Name(Ecosystem.NIX, flake_input.source)
 
 
-def _git_source(original: dict) -> str | None:
+_GIT_HOSTS = {"github": "github.com", "gitlab": "gitlab.com", "sourcehut": "git.sr.ht"}
+"""The host of each kind of flake reference that names a git host's repository, unless it names
+another."""
+
+
+def _git_source(original: dict[str, object]) -> str | None:
     """Where a flake.lock's original reference fetches from, for one from git."""
     owner, repo, host = original.get("owner"), original.get("repo"), original.get("host")
     match original.get("type"):
-        case "github" | "gitlab" | "sourcehut" as git_host if owner and repo:
-            default = {"github": "github.com", "gitlab": "gitlab.com", "sourcehut": "git.sr.ht"}
-            return f"{host or default[git_host]}/{owner}/{repo}".lower()
+        case str(git_host) if git_host in _GIT_HOSTS and owner and repo:
+            return f"{host or _GIT_HOSTS[git_host]}/{owner}/{repo}".lower()
         case "git" if isinstance(url := original.get("url"), str):
             return flake_source(url)
         case _:
@@ -458,10 +463,10 @@ def _go_mod(project: Path) -> _GoMod:
 def _parse_go_mod(text: str) -> _GoMod:
     """The module, requirements and path replacements in a go.mod's text, from directives on one
     line or in a block. Lines it can't read are skipped."""
-    module = None
+    module: str | None = None
     requires: dict[str, str] = {}
     from_path: set[str] = set()
-    block = None
+    block: str | None = None
     for line in text.splitlines():
         words = [w.strip('"`') for w in line.split("//", 1)[0].split()]
         if block is not None and words == [")"]:
@@ -487,16 +492,16 @@ def _parse_go_mod(text: str) -> _GoMod:
     return _GoMod(module, requires, frozenset(from_path))
 
 
-def _requirements(pyproject: dict) -> Iterator[str]:
+def _requirements(pyproject: dict[str, object]) -> Iterator[str]:
     """Every requirement the pyproject names: its dependencies, optional ones and dependency
     groups, leaving out a group's include-group tables."""
     lists = [
-        _dig(pyproject, "project", "dependencies"),
-        *_table(_dig(pyproject, "project", "optional-dependencies")).values(),
-        *_table(pyproject.get("dependency-groups")).values(),
+        dig(pyproject, "project", "dependencies"),
+        *table(dig(pyproject, "project", "optional-dependencies")).values(),
+        *table(pyproject.get("dependency-groups")).values(),
     ]
     for requirements in lists:
-        yield from (r for r in _list(requirements) if isinstance(r, str))
+        yield from (r for r in array(requirements) if isinstance(r, str))
 
 
 def normalise(name: str) -> str:
@@ -504,37 +509,21 @@ def normalise(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def _table(value: object) -> dict:
-    return value if isinstance(value, dict) else {}
-
-
-def _list(value: object) -> list:
-    return value if isinstance(value, list) else []
-
-
-def _json(path: Path) -> dict:
+def _json(path: Path) -> dict[str, object]:
     """The object in the JSON file, or {} when there's none or it isn't an object."""
     try:
-        data = json.loads(path.read_text())
+        return table(json_value(path.read_text()))
     except (OSError, ValueError):
         return {}
-    return data if isinstance(data, dict) else {}
 
 
-def _toml(path: Path) -> dict:
+def _toml(path: Path) -> dict[str, object]:
     try:
-        return tomllib.loads(path.read_text())
+        return toml_table(path.read_text())
     except (OSError, ValueError):
         return {}
-
-
-def _dig(data: object, *keys: str) -> object:
-    """The value at keys in nested tables, or None where one isn't there or isn't a table."""
-    for key in keys:
-        data = data.get(key) if isinstance(data, dict) else None
-    return data
 
 
 def _name(manifest: object) -> str | None:
-    name = manifest.get("name") if isinstance(manifest, dict) else None
+    name = table(manifest).get("name")
     return name if isinstance(name, str) and name else None
