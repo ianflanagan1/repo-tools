@@ -203,6 +203,35 @@ def test_a_repository_kept_on_this_computer_only_is_not_checked_for_a_private_em
     assert run("--all").listing == ["🏠 💻    a  main  ✔"]
 
 
+def test_a_repository_on_bitbucket_is_checked_for_a_private_email_unless_told_not_to(projects, run):
+    projects.private_emails(PRIVATE)
+    projects.git_host("bitbucket")
+    a = projects.local_repo("a")
+    projects.commit_as(a, "one", PRIVATE, "test@example.com", DATE)
+    assert "📧 1 commit on main shows a private email" in run().listing[0]
+
+
+def test_a_repository_on_bitbucket_is_not_checked_for_a_private_email_when_told_not_to(
+    projects, run
+):
+    projects.private_emails(PRIVATE)
+    projects.check_bitbucket_emails(False)
+    projects.git_host("bitbucket")
+    a = projects.local_repo("a")
+    projects.git("-C", a, "config", "user.email", PRIVATE)
+    projects.commit_as(a, "one", PRIVATE, PRIVATE, DATE)
+    assert "📧" not in run().listing[0]
+
+
+def test_a_repository_on_github_is_checked_for_a_private_email_when_bitbucket_is_not(projects, run):
+    projects.private_emails(PRIVATE)
+    projects.check_bitbucket_emails(False)
+    projects.git_host("github")
+    a = projects.local_repo("a")
+    projects.commit_as(a, "one", PRIVATE, "test@example.com", DATE)
+    assert "📧 1 commit on main shows a private email" in run().listing[0]
+
+
 def test_a_repository_where_git_commits_as_a_private_email_is_reported(projects, run):
     projects.private_emails(PRIVATE)
     a = projects.pushed_repo("a")

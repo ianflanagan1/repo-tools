@@ -137,6 +137,22 @@ def test_private_emails_that_are_not_a_list_of_addresses_are_an_error(file):
         config.load(file)
 
 
+def test_repositories_on_bitbucket_are_checked_for_a_private_email_by_default(file):
+    file.write_text('[email]\nprivate = ["me@example.com"]\n')
+    assert config.load(file).check_bitbucket_emails is True
+
+
+def test_checking_repositories_on_bitbucket_for_a_private_email_can_be_turned_off(file):
+    file.write_text('[email]\nprivate = ["me@example.com"]\ncheck-bitbucket = false\n')
+    assert config.load(file).check_bitbucket_emails is False
+
+
+def test_check_bitbucket_that_is_not_true_or_false_is_an_error(file):
+    file.write_text('[email]\ncheck-bitbucket = "no"\n')
+    with pytest.raises(config.ConfigError, match="email.check-bitbucket must be true or false"):
+        config.load(file)
+
+
 def test_an_unknown_email_setting_is_an_error_naming_it(file):
     file.write_text('[email]\npublic = ["me@example.com"]\n')
     with pytest.raises(config.ConfigError, match="unknown setting email.public"):
@@ -152,4 +168,5 @@ def test_the_example_config_is_valid_and_names_placeholders():
         npm_scope="@your-scope",
         description_provider=Provider.CLAUDE,
         private_emails=("you@example.com",),
+        check_bitbucket_emails=True,
     )

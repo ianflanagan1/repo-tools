@@ -1,6 +1,8 @@
 """📧 A private email that pushing would publish: git committing as one here, or a commit on no
 remote yet showing one as its author or committer. Which emails are private is config.toml's
-email.private; none are until it names some.
+email.private; none are until it names some. A repository whose settings put origin on Bitbucket
+isn't checked when config.toml's email.check-bitbucket is false, as Bitbucket has no address that
+hides yours.
 
 repo-fix rewrites the commits on no remote of the branch checked out that show one, to show the
 author git commits as now, keeping their author dates; the rest are rewritten only as their
@@ -17,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from repo_list.git import git, in_progress, run
-from repo_list.git_hosts import LocalOnly
+from repo_list.git_hosts import GitHost, LocalOnly
 from repo_list.integration import branches_to_check
 from repo_list.plugin import Log, Plugin, Problem, Stage, count
 from repo_list.scan import Directory
@@ -45,13 +47,17 @@ class PrivateEmail(Plugin):
     name = "private-email"
     stage = Stage.BEFORE_PUSH
 
-    def __init__(self, private: tuple[str, ...]) -> None:
-        """private: the private emails, in lower case."""
+    def __init__(self, private: tuple[str, ...], check_bitbucket: bool) -> None:
+        """private: the private emails, in lower case. check_bitbucket: whether a repository whose
+        settings put origin on Bitbucket is checked."""
         self.private = private
+        self.check_bitbucket = check_bitbucket
 
     def check(self, directory: Directory) -> list[Problem]:
         place = directory.place
         if place is None or isinstance(place.origin, LocalOnly):
+            return []
+        if place.origin is GitHost.BITBUCKET and not self.check_bitbucket:
             return []
         repo = directory.path
         problems: list[Problem] = []

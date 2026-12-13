@@ -219,6 +219,12 @@ class Projects:
         listed = ", ".join(f'"{email}"' for email in emails)
         self.config.write_text(CONFIG + f"\n[email]\nprivate = [{listed}]\n")
 
+    def check_bitbucket_emails(self, check: bool) -> None:
+        """Sets whether repositories on Bitbucket are checked for a private email, in the
+        [email] table private_emails wrote, which this must follow."""
+        with open(self.config, "a") as config:
+            config.write(f"check-bitbucket = {str(check).lower()}\n")
+
     @staticmethod
     def commit_as(repo: Path, message: str, author: str, committer: str, date: str) -> None:
         """Add a line to the repo's file f and commit it with author and committer as their

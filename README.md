@@ -164,7 +164,7 @@ $ repo-list --fetch
 Each repository needing attention is listed by its path from the root, in name order, with ✘ and then what needs attention. Clean ones are left out unless you ask for them with `-a` (`--all`), when they're listed with ✔ in its place:
 
 - 📝 **uncommitted files**: changed, staged or untracked
-- 📧 ***n* commits on *branch* show a private email**, or **git commits here as a private email**: with `email.private` set in the [config](#config), a commit on no remote yet whose author or committer is one of those emails, or git's own identity here being one, so pushing would publish it; not checked in a repository kept on this computer only, until it's published
+- 📧 ***n* commits on *branch* show a private email**, or **git commits here as a private email**: with `email.private` set in the [config](#config), a commit on no remote yet whose author or committer is one of those emails, or git's own identity here being one, so pushing would publish it; not checked in a repository kept on this computer only, until it's published, nor, with `email.check-bitbucket = false`, one on Bitbucket
 - 📤 **unpushed on *branch***: commits on a local branch that are on no remote, whether or not the branch has an upstream: on the trunk with direct integration, on any other branch with PR integration (see [Worktrees and integration](#worktrees-and-integration))
 - 📥 **behind on *branch***: commits on the branch's upstream that it lacks, as of the last fetch
 - 🛬 **unmerged on *branch***: with direct integration, commits on a branch other than the trunk that aren't on it yet: work still to land
@@ -381,6 +381,7 @@ Setup also copies `config.example.toml` to `config.toml`, if you have none, for 
 | `npm.scope` | none | whose packages `--npm` checks, such as `@me`; `--npm` or `--dependencies` without it is a usage error |
 | `bitbucket.workspace` | none | the workspace `bitbucket publish` creates repos in, and a bare repo name is in |
 | `email.private` | none | emails of yours, such as a personal address, that no pushed commit should show; repo-list reports, and repo-fix rewrites, commits on no remote that show one, and reports a repository where git commits as one |
+| `email.check-bitbucket` | `true` | whether a repository whose `.config/ianf-repo-tools.toml` puts origin on Bitbucket is checked for `email.private`; Bitbucket has no address that hides yours, as GitHub's noreply one does, so `false` suits committing there as one of them on purpose |
 | `description.provider` | `claude` | who writes a new GitHub or Bitbucket repo's description when its manifest has none: `claude`, through Claude Code signed in as you; `openai`, `gemini` or `mistral`, through their APIs with a key from your credential store, which the first use says how to store; or `none` |
 
 ### GitHub

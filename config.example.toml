@@ -33,3 +33,7 @@ provider = "claude"
 # repo-fix rewrites such commits on the branch checked out to show the address git commits as
 # now, and pushes nothing from a repository it can't. Leave it out to check no emails.
 private = ["you@example.com"]
+# Whether a repository whose .config/ianf-repo-tools.toml puts origin on Bitbucket is checked for
+# those emails. Bitbucket has no address that hides yours, as GitHub's noreply one does, so set it
+# to false if you commit there as one of them on purpose.
+check-bitbucket = true

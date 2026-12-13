@@ -51,14 +51,18 @@ def built_in(
     every directory whose flake has an output for other flakes, which makes it one, and providers
     the repository each package of yours comes from. announce shows each run of an agent, such as
     the commit skill's, as it starts. Commits are checked for a private email only when settings
-    name some.
+    name some, and not on Bitbucket when settings say so.
     """
     ordered = [e for e in Ecosystem if e in chosen]
     return [
         Init(),
         Publish(wait_for_ci=wait_for_ci),
         Uncommitted(ClaudeCode(None, COMMIT_TIMEOUT_SECONDS, announce)),
-        *([PrivateEmail(settings.private_emails)] if settings.private_emails else []),
+        *(
+            [PrivateEmail(settings.private_emails, settings.check_bitbucket_emails)]
+            if settings.private_emails
+            else []
+        ),
         Sync(),
         Proposal(remote_repos.for_remote),
         Branch(),

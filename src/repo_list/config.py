@@ -37,6 +37,10 @@ class Config:
     """The npm scope, such as @me, whose packages should be on npm; None checks no packages."""
     private_emails: tuple[str, ...] = ()
     """Emails, in lower case, no commit should show once pushed; none checks no commits."""
+    check_bitbucket_emails: bool = True
+    """Whether repositories whose settings put origin on Bitbucket are checked for private_emails.
+    Bitbucket has no address that hides yours, as GitHub's noreply one does, so a commit pushed
+    there must show a real one."""
 
 
 @final
@@ -82,7 +86,7 @@ def load(path: Path | None = None) -> Config:
         *(f"bitbucket.{k}" for k in bitbucket.keys() - {"workspace"}),
         *(f"description.{k}" for k in description.keys() - {"provider"}),
         *(f"npm.{k}" for k in npm.keys() - {"scope"}),
-        *(f"email.{k}" for k in email.keys() - {"private"}),
+        *(f"email.{k}" for k in email.keys() - {"private", "check-bitbucket"}),
     ]
     if unknown:
         raise ConfigError(f"{path}: unknown setting {', '.join(sorted(unknown))}")
@@ -106,6 +110,9 @@ def load(path: Path | None = None) -> Config:
     private = email.get("private", [])
     if not (isinstance(private, list) and all(isinstance(e, str) and "@" in e for e in private)):
         raise ConfigError(f"{path}: email.private must be a list of email addresses")
+    check_bitbucket = email.get("check-bitbucket", Config.check_bitbucket_emails)
+    if not isinstance(check_bitbucket, bool):
+        raise ConfigError(f"{path}: email.check-bitbucket must be true or false")
     return Config(
         root,
         vendor,
@@ -113,6 +120,7 @@ def load(path: Path | None = None) -> Config:
         None if provider == NO_PROVIDER else Provider(provider),
         scope,
         tuple(e.lower() for e in private),
+        check_bitbucket,
     )
 
 
