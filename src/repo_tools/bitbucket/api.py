@@ -267,7 +267,9 @@ def renamed_url(url: str, repo: str) -> str:
 
 
 def ssh_url(repo: str) -> str:
-    return f"git@bitbucket.org:{repo}.git"
+    """The URL git reaches the repo at over SSH: on ssh.bitbucket.org, as bitbucket.org itself no
+    longer takes SSH connections."""
+    return f"git@ssh.bitbucket.org:{repo}.git"
 
 
 def web_url(repo: str) -> str:

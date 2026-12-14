@@ -41,7 +41,7 @@ def project(tmp_path: Path) -> Path:
     _ = git(project, "init", "--quiet", "--initial-branch", "main")
     _ = git(project, "config", "user.name", "t")
     _ = git(project, "config", "user.email", "t@t")
-    _ = git(project, "config", f"url.{remote}.insteadOf", "git@bitbucket.org:team/thing.git")
+    _ = git(project, "config", f"url.{remote}.insteadOf", "git@ssh.bitbucket.org:team/thing.git")
     _ = (project / "composer.json").write_text('{"description": "A thing"}')
     _ = git(project, "add", "--all")
     _ = git(project, "commit", "--quiet", "--message", "init")
@@ -67,7 +67,10 @@ def test_publishing_creates_the_repo_in_the_workspace_with_a_lower_case_slug(
 @pytest.mark.usefixtures("bitbucket")
 def test_publishing_adds_origin_over_ssh_and_pushes_the_branch_and_tags(project: Path):
     _ = publish(project, private=False, name=None, model=None)
-    assert git(project, "config", "remote.origin.url").strip() == "git@bitbucket.org:team/thing.git"
+    assert (
+        git(project, "config", "remote.origin.url").strip()
+        == "git@ssh.bitbucket.org:team/thing.git"
+    )
     assert git(project, "ls-remote", "--tags", "origin", "v1.0.0")
 
 

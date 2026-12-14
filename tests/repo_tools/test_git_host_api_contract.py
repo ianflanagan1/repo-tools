@@ -59,9 +59,9 @@ COMMITS = [
 
 
 class GitHostUnderTest(Protocol):
-    """A git host's GitHostApi, with its git host faked, and the domain it names repos on."""
+    """A git host's GitHostApi, with its git host faked, and the host its SSH URLs name."""
 
-    domain: str
+    ssh_host: str
 
     def api(self) -> GitHostApi: ...
 
@@ -70,7 +70,7 @@ class GitHostUnderTest(Protocol):
 class GitHubGitHost:
     """gh, answering as GitHub would for the history."""
 
-    domain = "github.com"
+    ssh_host = "github.com"
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def exists(repo: str) -> bool:
@@ -276,7 +276,7 @@ class BitbucketClient:
 
 @final
 class BitbucketGitHost:
-    domain = "bitbucket.org"
+    ssh_host = "ssh.bitbucket.org"
 
     def api(self) -> GitHostApi:
         return bitbucket_git_host_api.Bitbucket(BitbucketClient())
@@ -294,8 +294,8 @@ def git_host(git_host_name: str, monkeypatch: pytest.MonkeyPatch) -> GitHostUnde
 def test_gives_the_ssh_url_git_reaches_a_repo_at_whether_or_not_it_exists(
     git_host: GitHostUnderTest,
 ):
-    assert git_host.api().url(REPO) == f"git@{git_host.domain}:{REPO}.git"
-    assert git_host.api().url("team/new") == f"git@{git_host.domain}:team/new.git"
+    assert git_host.api().url(REPO) == f"git@{git_host.ssh_host}:{REPO}.git"
+    assert git_host.api().url("team/new") == f"git@{git_host.ssh_host}:team/new.git"
 
 
 def test_names_the_repos_main_branch(git_host: GitHostUnderTest):

@@ -47,6 +47,7 @@ def client() -> api.Bitbucket:
 @pytest.mark.parametrize(
     "url",
     [
+        "git@ssh.bitbucket.org:team/app.git",
         "git@bitbucket.org:team/app.git",
         "git@bitbucket.org:team/app",
         "https://me@bitbucket.org/team/app.git",
@@ -66,6 +67,7 @@ def test_rejects_a_url_that_is_not_on_bitbucket():
 @pytest.mark.parametrize(
     ("url", "renamed"),
     [
+        ("git@ssh.bitbucket.org:team/old.git", "git@ssh.bitbucket.org:team/new.git"),
         ("git@bitbucket.org:team/old.git", "git@bitbucket.org:team/new.git"),
         ("https://me@bitbucket.org/team/old", "https://me@bitbucket.org/team/new"),
     ],
