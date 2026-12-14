@@ -321,6 +321,19 @@ def upgrade_command(ecosystem: Ecosystem, own_go_modules: Sequence[str]) -> list
             assert_never(ecosystem)
 
 
+def tidy_command(ecosystem: Ecosystem) -> list[str] | None:
+    """The command that tidies what the upgrade wrote, run after it, for an ecosystem whose upgrade
+    leaves the lock file untidy: Go's adds the new versions' sums to go.sum but keeps the old ones',
+    which `go mod tidy -diff` reports. Like the upgrade, it reads go.mod alone, not a go.work."""
+    match ecosystem:
+        case Ecosystem.GO:
+            return ["env", "GOWORK=off", "go", "mod", "tidy"]
+        case Ecosystem.COMPOSER | Ecosystem.NPM | Ecosystem.PYTHON | Ecosystem.NIX:
+            return None
+        case _:
+            assert_never(ecosystem)
+
+
 def dry_run_copies(ecosystem: Ecosystem) -> tuple[str, ...]:
     """The files a dry run of the upgrade works on copies of, in a scratch directory, for a tool
     that can't say what it would change without changing it: npm's dry run compares with what's

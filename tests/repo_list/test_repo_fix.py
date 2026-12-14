@@ -90,7 +90,8 @@ EOF"""
 # The fake devbox runs fake tools, each of which writes its lock file only where the real one would,
 # and says what it changed as the real one does. The fake uv's uv.lock is JSON: the git source of
 # each locked package, and the commit it's locked at, which an upgrade moves to the source's HEAD.
-# The fake composer, npm and go upgrade each package at 1.0.0 to 1.0.1. Installing, listing tasks
+# The fake composer, npm and go upgrade each package at 1.0.0 to 1.0.1, and the fake go mod tidy
+# keeps only the go.sum lines of the versions go.mod requires. Installing, listing tasks
 # and anything else succeed and say nothing.
 TOOLS = r"""
 import json, os, re, subprocess, sys
@@ -135,6 +136,11 @@ elif args[:1] == ["env"] and "get" in args:
         print(f"go: upgraded {module} v1.0.0 => v1.0.1", file=sys.stderr)
         open(modfile[: -len(".mod")] + ".sum", "a").write(f"{module} v1.0.1 h1:sum=\n")
     open(modfile, "w").write(text.replace(" v1.0.0", " v1.0.1"))
+elif args[:1] == ["env"] and args[-2:] == ["mod", "tidy"]:
+    required = set(re.findall(r"(\S+ v\S+)", open("go.mod").read()))
+    sums = open("go.sum").read().splitlines() if os.path.exists("go.sum") else []
+    kept = [line for line in sums if " ".join(line.split()[:2]) in required]
+    open("go.sum", "w").write("".join(f"{line}\n" for line in kept))
 """
 
 
@@ -1829,10 +1835,11 @@ def test_a_go_upgrade_commits_go_mod_and_a_new_go_sum_and_asks_for_your_modules_
     _ = go_module(projects, "kit", "")
     app = go_module(projects, "app", "\nrequire golang.org/x/text v1.0.0\n")
     result = repo_fix()
-    assert result.progress[:4] == [
+    assert result.progress[:5] == [
         "app",
         "  … Running `env GOWORK=off GONOPROXY=github.com/me/app,github.com/me/kit"
         + " go get -u -t ./...`",
+        "  … Running `env GOWORK=off go mod tidy`",
         "  … Running `go mod download`",
         "  ✔ Installed go.mod",
     ]
@@ -1843,6 +1850,18 @@ def test_a_go_upgrade_commits_go_mod_and_a_new_go_sum_and_asks_for_your_modules_
     assert git(app, "log", "-1", "--format=%b", "origin/main") == (
         "upgraded golang.org/x/text v1.0.0 => v1.0.1"
     )
+
+
+def test_a_go_upgrade_leaves_no_sum_of_a_version_go_mod_no_longer_requires(
+    projects: Projects, repo_fix: Callable[..., Result]
+):
+    app = go_module(projects, "app", "\nrequire golang.org/x/text v1.0.0\n")
+    _ = (app / "go.sum").write_text("golang.org/x/text v1.0.0 h1:old=\n")
+    _ = git(app, "add", "go.sum")
+    _ = git(app, "commit", "--quiet", "--message", "go.sum")
+    _ = git(app, "push", "--quiet")
+    _ = repo_fix()
+    assert git(app, "show", "origin/main:go.sum") == "golang.org/x/text v1.0.1 h1:sum="
 
 
 def test_go_mod_is_neither_checked_nor_upgraded_in_a_go_workspace(
@@ -1924,7 +1943,7 @@ def test_an_upgrade_whose_install_fails_is_undone_and_nothing_committed(
     app = go_module(projects, "app", "\nrequire golang.org/x/text v1.0.0\n")
     fakes.devbox_also("""*"go mod download"*) echo 'no network' >&2; exit 1 ;;""")
     result = repo_fix()
-    assert result.progress[2:] == [
+    assert result.progress[3:] == [
         "  … Running `go mod download`",
         "  ✘ go failed to install go.mod:",
         "    no network",

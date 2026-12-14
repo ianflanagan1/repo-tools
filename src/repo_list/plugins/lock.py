@@ -1,9 +1,10 @@
 """📌 A project's lock files, upgraded in full by repo-fix, with what they hold installed.
 
 On the trunk with direct integration, each lock file whose tool would change it, upgrading every
-package as far as the manifest's constraints allow, is upgraded, and what it then holds is
-installed. A project with a `check` task has it run next: if that fails, the lock files go back as
-they were, and so does what's installed. Otherwise they're committed together and pushed. A push
+package as far as the manifest's constraints allow, is upgraded, and tidied where the upgrade
+leaves it untidy, as Go's leaves the old versions' sums in go.sum; what it then holds is
+installed. A project with a `check` task has it run next: if that fails, the lock files go back
+as they were, and so does what's installed. Otherwise they're committed together and pushed. A push
 that fails leaves the commit, to push next time, and stops the repository there, so nothing is
 released on top of it.
 
@@ -163,15 +164,19 @@ class Lock(Plugin):
         said: dict[Ecosystem, str] = {}
         for ecosystem in upgradable:
             command = ecosystems.upgrade_command(ecosystem, self.own_go_modules)
+            tidy = ecosystems.tidy_command(ecosystem)
             log.begin(f"Running `{shlex.join(command)}`")
             result = _run_tool(repo, ecosystem, command)
+            said[ecosystem] = result.stderr
+            if result.returncode == 0 and tidy is not None:
+                log.begin(f"Running `{shlex.join(tidy)}`")
+                result = _run_tool(repo, ecosystem, tidy)
             if result.returncode != 0:
                 lock_file = ecosystems.lock_file(ecosystem)
                 details = (result.stderr + result.stdout).strip().splitlines()
                 log.failed(f"{ecosystems.tool(ecosystem)} failed to upgrade {lock_file}", *details)
                 _restore(repo, _changed(repo, upgradable))
                 return False
-            said[ecosystem] = result.stderr
         changed = _changed(repo, upgradable)
         upgraded = [e for e in upgradable if set(ecosystems.lock_files(e)) & set(changed)]
         if not upgraded:

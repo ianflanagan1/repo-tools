@@ -256,6 +256,11 @@ def test_each_ecosystem_upgrades_every_package_in_its_lock_file_and_installs_not
     ]
 
 
+def test_only_go_tidies_after_its_upgrade_which_leaves_the_old_versions_sums_in_go_sum():
+    assert ecosystems.tidy_command(Ecosystem.GO) == ["env", "GOWORK=off", "go", "mod", "tidy"]
+    assert [e for e in Ecosystem if ecosystems.tidy_command(e) is not None] == [Ecosystem.GO]
+
+
 def test_nix_runs_as_the_machine_s_own_and_every_other_tool_from_the_project_s_devbox():
     assert {e for e in Ecosystem if not ecosystems.runs_in_devbox(e)} == {Ecosystem.NIX}
 
