@@ -29,9 +29,10 @@ Whose dependency it is, such as your Packagist vendor's, is for whoever acts on 
 
 A project pins a dependency when its lock file holds the dependency at a version or commit, so a
 new one reaches it only by updating the lock; not when it reads one from a path, which it sees as
-it is on disk:
+it is on disk, but for Composer, whose lock holds a path's commit too:
 
-    composer.json                 require and require-dev, unless composer.lock reads it from a path
+    composer.json                 require and require-dev, and every package composer.lock holds,
+                                  those it reads from a path and those another package requires
     package.json                  dependencies, dev, optional and peer, unless file:, link:,
                                   workspace:, portal: or a path
     pyproject.toml                dependencies, optional ones and dependency groups, from a git
@@ -372,16 +373,12 @@ _REQUIREMENT = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)[^@;]*(@\s*git\+)?")
 def _composer_pinned(project: Path) -> Iterator[Name]:
     composer = _json(project / "composer.json")
     lock = _json(project / "composer.lock")
-    from_path = {
-        name.lower()
-        for section in ("packages", "packages-dev")
-        for locked in array(lock.get(section))
-        if isinstance(name := table(locked).get("name"), str)
-        and dig(locked, "dist", "type") == "path"
-    }
     for section in ("require", "require-dev"):
         for name in table(composer.get(section)):
-            if name.lower() not in from_path:
+            yield Name(Ecosystem.COMPOSER, name.lower())
+    for section in ("packages", "packages-dev"):
+        for locked in array(lock.get(section)):
+            if isinstance(name := table(locked).get("name"), str):
                 yield Name(Ecosystem.COMPOSER, name.lower())
 
 

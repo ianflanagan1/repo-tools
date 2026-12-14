@@ -13,9 +13,9 @@ with it. Then each is fixed, a repository's worktrees one after another, the one
 trunk first, so the others catch up with the trunk as it now is. Repositories go in name order,
 but each that another pins as a dependency, such as from git in its uv.lock or from Packagist in
 its composer.lock, goes before it, and its own pinned dependencies before that; one read from a
-path doesn't count. So a dependant's lock file can upgrade to what its dependencies just pushed.
-Repositories that depend on each other are said to, and go in name order. A dependant is fixed
-even when its dependency's fix failed. In each:
+path doesn't count, but for Composer, whose lock holds its commit. So a dependant's lock file can
+upgrade to what its dependencies just pushed. Repositories that depend on each other are said to,
+and go in name order. A dependant is fixed even when its dependency's fix failed. In each:
 
   📝 uncommitted files   committed by Claude Code's /ianf-commit skill, then checked: the work tree
                          must be clean, on the same branch or detached HEAD, with earlier

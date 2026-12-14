@@ -355,16 +355,29 @@ def test_composer_requirements_and_dev_requirements_are_pinned(tmp_path: Path):
     assert pinned(tmp_path) == {Name(Ecosystem.COMPOSER, "me/a"), Name(Ecosystem.COMPOSER, "me/b")}
 
 
-def test_a_composer_requirement_its_lock_reads_from_a_path_is_not_pinned(tmp_path: Path):
-    write_json(tmp_path / "composer.json", {"require": {"me/a": "*", "me/b": "*"}})
+def test_a_composer_package_its_lock_reads_from_a_path_is_pinned_at_the_path_s_commit(
+    tmp_path: Path,
+):
+    write_json(tmp_path / "composer.json", {"require": {"me/a": "*"}})
+    write_json(
+        tmp_path / "composer.lock",
+        {"packages": [{"name": "me/a", "dist": {"type": "path", "reference": "0123abc"}}]},
+    )
+    assert pinned(tmp_path) == {Name(Ecosystem.COMPOSER, "me/a")}
+
+
+def test_every_package_a_composer_lock_locks_is_pinned_not_only_those_composer_json_requires(
+    tmp_path: Path,
+):
+    write_json(tmp_path / "composer.json", {"require": {"me/a": "*"}})
     write_json(
         tmp_path / "composer.lock",
         {
-            "packages": [{"name": "me/a", "dist": {"type": "path", "url": "../a"}}],
-            "packages-dev": [{"name": "me/b", "dist": {"type": "zip"}}],
+            "packages": [{"name": "me/a"}, {"name": "Me/B"}],
+            "packages-dev": [{"name": "me/c"}],
         },
     )
-    assert pinned(tmp_path) == {Name(Ecosystem.COMPOSER, "me/b")}
+    assert pinned(tmp_path) == {Name(Ecosystem.COMPOSER, f"me/{n}") for n in "abc"}
 
 
 def test_npm_dependencies_from_the_registry_or_git_are_pinned(tmp_path: Path):

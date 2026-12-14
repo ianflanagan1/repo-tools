@@ -2,7 +2,8 @@
 fixed before it, and pushed by the time it is, ready for its lock file to be updated.
 
 Only pinned dependencies count, as repo_tools.dependencies says: one read from a path is seen as it
-is on disk, so fixing it first changes nothing for its dependant.
+is on disk, so fixing it first changes nothing for its dependant, but for Composer, whose lock holds
+the path's commit.
 """
 
 from collections.abc import Collection, Hashable, Mapping, Sequence, Set
