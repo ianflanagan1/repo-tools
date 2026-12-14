@@ -26,7 +26,7 @@ wheels = [
 [[package]]
 name = "cli-kit"
 version = "0.2.1"
-source = { git = "https://github.com/ianflanagan1/cli-kit?branch=main#761417e16eca19d15e1ef5206971fdbf590e926a" }
+source = { git = "https://github.com/ianflanagan1/cli-kit?branch=main#b9ec1f7488288559388661562e029b58cc9b3cbc" }
 dependencies = [
     { name = "msgspec" },
 ]
@@ -61,7 +61,7 @@ wheels = [
 [[package]]
 name = "git-default-branch"
 version = "0.1.0"
-source = { git = "https://github.com/ianflanagan1/git-default-branch?branch=main#fff0d348b36f2e7fedb761ecf96f0d6cfabf4256" }
+source = { git = "https://github.com/ianflanagan1/git-default-branch?branch=main#3406549df5fcf3453442e785adc3e7ae0f418778" }
 dependencies = [
     { name = "cli-kit" },
 ]
@@ -262,7 +262,7 @@ wheels = [
 [[package]]
 name = "repo-settings"
 version = "0.1.0"
-source = { git = "https://github.com/ianflanagan1/repo-settings?branch=main#d274c2b4d7ffd9948e9b27c993bd32da05c2a48d" }
+source = { git = "https://github.com/ianflanagan1/repo-settings?branch=main#78b58b9715d3ba46ef893733791de7a28206f7d1" }
 dependencies = [
     { name = "git-default-branch" },
     { name = "msgspec" },
