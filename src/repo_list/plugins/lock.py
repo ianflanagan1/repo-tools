@@ -4,9 +4,10 @@ On the trunk with direct integration, each lock file whose tool would change it,
 package as far as the manifest's constraints allow, is upgraded, and tidied where the upgrade
 leaves it untidy, as Go's leaves the old versions' sums in go.sum; what it then holds is
 installed. A project with a `check` task has it run next: if that fails, the lock files go back
-as they were, and so does what's installed. Otherwise they're committed together and pushed. A push
-that fails leaves the commit, to push next time, and stops the repository there, so nothing is
-released on top of it.
+as they were, and so does what's installed. Otherwise they're committed together and pushed, but
+for one git ignores, as a library's composer.lock is, which is left upgraded but not committed. A
+push that fails leaves the commit, to push next time, and stops the repository there, so nothing
+is released on top of it.
 
 Only the trunk is upgraded: an upgrade on each branch would conflict when they land, and where work
 goes by pull request nothing is committed on the trunk. The upgrade comes after the branch is level
@@ -157,10 +158,11 @@ class Lock(Plugin):
         return [Upgradable(ecosystem, tuple(found))] if found else []
 
     def _upgrade(self, repo: Path, upgradable: list[Ecosystem], log: Log) -> bool:
-        """Upgrades the lock files, installs what they hold, runs the check task and commits them.
-        Leaves the lock files and what's installed as they were if any of that fails, and says
-        whether it didn't."""
+        """Upgrades the lock files, installs what they hold, runs the check task and commits them,
+        but for those git ignores, as a library's composer.lock. Leaves the lock files and what's
+        installed as they were if any of that fails, and says whether it didn't."""
         before = {e: (repo / ecosystems.lock_file(e)).read_text() for e in upgradable}
+        saved = _snapshot(repo, upgradable)
         said: dict[Ecosystem, str] = {}
         for ecosystem in upgradable:
             command = ecosystems.upgrade_command(ecosystem, self.own_go_modules)
@@ -175,17 +177,17 @@ class Lock(Plugin):
                 lock_file = ecosystems.lock_file(ecosystem)
                 details = (result.stderr + result.stdout).strip().splitlines()
                 log.failed(f"{ecosystems.tool(ecosystem)} failed to upgrade {lock_file}", *details)
-                _restore(repo, _changed(repo, upgradable))
+                _restore(repo, saved)
                 return False
-        changed = _changed(repo, upgradable)
+        changed = _changed(repo, saved)
         upgraded = [e for e in upgradable if set(ecosystems.lock_files(e)) & set(changed)]
         if not upgraded:
             return True
         if not all(_install(repo, e, log) for e in upgraded):
-            _restore(repo, changed)
+            _restore(repo, saved)
             return False
         if not _passes_check(repo, log):
-            _restore(repo, changed)
+            _restore(repo, saved)
             for ecosystem in upgraded:
                 _ = _install(repo, ecosystem, log)
             return False
@@ -196,10 +198,15 @@ class Lock(Plugin):
                 e, said[e], before[e], (repo / ecosystems.lock_file(e)).read_text()
             )
         ]
+        committing = [f for f in changed if not _ignored(repo, f)]
+        if not committing:
+            ignored = ", ".join(changed)
+            log.done(f"Upgraded {ignored}, which git ignores, so nothing was committed", *done)
+            return True
         # One the upgrade made, such as a go.sum, has to be added before it can be committed.
-        _ = run(repo, "add", "--", *changed)
+        _ = run(repo, "add", "--", *committing)
         body = ["--message", "\n".join(done)] if done else []
-        committed = run(repo, "commit", "--quiet", "--message", MESSAGE, *body, "--", *changed)
+        committed = run(repo, "commit", "--quiet", "--message", MESSAGE, *body, "--", *committing)
         if committed.returncode != 0:
             log.failed("Commit of the lock files failed", *committed.stderr.strip().splitlines())
             return False
@@ -329,16 +336,32 @@ def _passes_check(repo: Path, log: Log) -> bool:
     return False
 
 
-def _changed(repo: Path, upgraded: list[Ecosystem]) -> list[str]:
-    """Each of the ecosystems' lock files that differs from HEAD, or is new."""
+def _snapshot(repo: Path, upgraded: list[Ecosystem]) -> dict[str, str | None]:
+    """The text of each of the ecosystems' lock files, by its name, or None for one that isn't
+    there. It is read, not taken from HEAD, as git ignores some lock files, such as a library's."""
     files = [f for e in upgraded for f in ecosystems.lock_files(e)]
-    return [f for f in files if git(repo, "status", "--porcelain", "--", f)]
+    return {f: _text(repo / f) for f in files}
 
 
-def _restore(repo: Path, files: list[str]) -> None:
-    """Puts the files back as HEAD has them, removing any HEAD lacks."""
-    for name in files:
-        if run(repo, "cat-file", "-e", f"HEAD:{name}").returncode == 0:
-            _ = run(repo, "checkout", "HEAD", "--", name)
-        else:
-            (repo / name).unlink()
+def _text(path: Path) -> str | None:
+    return path.read_text() if path.is_file() else None
+
+
+def _changed(repo: Path, saved: dict[str, str | None]) -> list[str]:
+    """Each lock file that differs from its text in the snapshot, or is new."""
+    return [f for f, text in saved.items() if _text(repo / f) != text]
+
+
+def _restore(repo: Path, saved: dict[str, str | None]) -> None:
+    """Puts each lock file back as the snapshot has it, removing any it lacks."""
+    for name, text in saved.items():
+        path = repo / name
+        if text is not None:
+            _ = path.write_text(text)
+        elif path.is_file():
+            path.unlink()
+
+
+def _ignored(repo: Path, name: str) -> bool:
+    """Whether git ignores the file, and doesn't track it."""
+    return run(repo, "check-ignore", "--quiet", "--", name).returncode == 0

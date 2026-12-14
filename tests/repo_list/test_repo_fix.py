@@ -1768,6 +1768,51 @@ def test_every_package_in_a_composer_lock_is_upgraded_not_just_yours(
     assert git(app, "show", "--name-only", "--format=", "HEAD") == "composer.lock"
 
 
+def composer_library(projects: Projects, name: str, **locked: str) -> Path:
+    """A pushed Composer library, with a devbox.json, that ignores its composer.lock, which locks
+    each package at its version."""
+    repo = projects.pushed_repo(name)
+    manifest = {"name": f"me/{name}", "type": "library", "require": dict.fromkeys(locked, "^1.0")}
+    _ = (repo / "composer.json").write_text(json.dumps(manifest))
+    _ = (repo / ".gitignore").write_text("/composer.lock\n")
+    _ = (repo / "devbox.json").write_text("{}\n")
+    _ = git(repo, "add", "--all")
+    _ = git(repo, "commit", "--quiet", "--message", "Require")
+    _ = git(repo, "push", "--quiet")
+    packages = [{"name": package, "version": at} for package, at in locked.items()]
+    _ = (repo / "composer.lock").write_text(json.dumps({"packages": packages}))
+    return repo
+
+
+def test_a_lock_file_git_ignores_is_upgraded_and_installed_but_not_committed(
+    projects: Projects, fakes: Fakes, repo_fix: Callable[..., Result]
+):
+    lib = composer_library(projects, "lib", **{"psr/log": "1.0.0"})
+    result = repo_fix()
+    assert result.progress == [
+        "lib",
+        "  … Running `composer update --no-interaction --no-install --no-scripts`",
+        "  … Running `composer install --no-interaction`",
+        "  ✔ Installed composer.lock",
+        "  ✔ Upgraded composer.lock, which git ignores, so nothing was committed:",
+        "    Upgrading psr/log (1.0.0 => 1.0.1)",
+    ]
+    assert "1.0.1" in (lib / "composer.lock").read_text()
+    assert subjects(lib)[-1] == "Require"
+    assert "composer install --no-interaction" in fakes.commands()
+
+
+def test_a_lock_file_git_ignores_is_put_back_as_it_was_when_the_check_fails(
+    projects: Projects, fakes: Fakes, repo_fix: Callable[..., Result]
+):
+    lib = composer_library(projects, "lib", **{"psr/log": "1.0.0"})
+    before = (lib / "composer.lock").read_text()
+    fakes.devbox_also(CHECK_TASK + """ *"task check"*) echo 'FAILED test_x'; exit 1 ;;""")
+    result = repo_fix()
+    assert "  ✘ task check failed after the upgrade, so it was undone:" in result.progress
+    assert (lib / "composer.lock").read_text() == before
+
+
 def npm_app(projects: Projects, name: str, **locked: str) -> Path:
     """A pushed private npm project, with a devbox.json, whose package-lock.json locks each package
     at its version, and that ignores node_modules."""
