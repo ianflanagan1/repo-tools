@@ -41,6 +41,16 @@ def test_the_sessions_are_read_from_their_files_in_the_git_directory(tmp_path: P
     ]
 
 
+def test_a_session_waiting_on_its_background_work_is_working(tmp_path: Path):
+    write(tmp_path, "s1", {"pid": os.getpid(), "state": "background"})
+    assert working(sessions(tmp_path), own=None)
+
+
+def test_a_session_that_died_with_background_work_unfinished_is_not_working(tmp_path: Path):
+    write(tmp_path, "s1", {"pid": 2**22 + 12345, "state": "background"})
+    assert not working(sessions(tmp_path), own=None)
+
+
 def test_a_file_without_a_pid_counts_as_running(tmp_path: Path):
     write(tmp_path, "s1", {"state": "busy"})
     assert sessions(tmp_path) == [Session("s1", busy=True, alive=True)]

@@ -1,6 +1,7 @@
 """Whether a Claude Code session is working in a directory, from the files the worktree-hooks
 plugin keeps in its git directory: one per session open there, saying whether it's busy with a
-prompt or idle.
+prompt, waiting on work it left running in the background, or idle. Claude Code resumes a session
+by itself when its background work finishes, so one waiting on it counts as busy.
 
 A file whose session's process has gone, as after a crash, is ignored, as is the session that
 runs repo-list or repo-fix itself.
@@ -17,7 +18,7 @@ from repo_tools.loose import as_table, json_value
 # The session records worktree-hooks writes: their directory and JSON fields.
 # COUPLED:claude-sessions: agents
 SESSIONS = "claude-sessions"
-BUSY = "busy"
+BUSY = ("busy", "background")
 OWN_SESSION = "CLAUDE_CODE_SESSION_ID"
 
 
@@ -26,6 +27,7 @@ OWN_SESSION = "CLAUDE_CODE_SESSION_ID"
 class Session:
     id: str
     busy: bool
+    """Whether it's busy with a prompt, or has work running in the background."""
     alive: bool
     """Whether its Claude Code process is still running."""
 
@@ -52,7 +54,7 @@ def sessions(git_dir: Path) -> list[Session]:
             continue
         pid = state.get("pid")
         alive = _running(pid) if isinstance(pid, int) else True
-        found.append(Session(file.stem, state.get("state") == BUSY, alive))
+        found.append(Session(file.stem, state.get("state") in BUSY, alive))
     return found
 
 

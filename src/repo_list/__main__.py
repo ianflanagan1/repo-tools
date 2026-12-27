@@ -23,8 +23,9 @@ with ✔ in its place:
      package flag)
 
 Between the path and the mark is the branch checked out, or @ and the commit for a detached
-HEAD; the trunk is dimmed. 🤖 marks a directory a Claude Code session is busy in, and 💤 one
-whose .config/ianf-repo-tools.toml sets skip-fix = true; repo-fix leaves both alone.
+HEAD; the trunk is dimmed. 🤖 marks a directory a Claude Code session is busy in, or has work
+running in the background in, and 💤 one whose .config/ianf-repo-tools.toml sets skip-fix = true;
+repo-fix leaves both alone.
 Before the path are four icons: the integration, 🏠 direct, 📏 pr-rebase,
 🔀 pr-merge or 🔧 unset; the git host, 🐙 GitHub, 🦊 GitLab, 🧺 Bitbucket, 🗻 Codeberg, 🔷 Azure
 DevOps, ❔ another, 🔌 no remote, or 💻 none, kept on this computer by git-host = "none" in
