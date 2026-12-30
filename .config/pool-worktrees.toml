@@ -8,12 +8,12 @@ land_verify = "pre-commit"
 
 # config.toml holds your settings, such as the Packagist vendor and npm scope,
 # and git ignores it. The tests read it through the installed commands, and
-# repo-list and repo-fix read it when run, so a slot copies the main
+# repo-list and repo-fix read it when run, so a pool worktree copies the main
 # checkout's.
 copy = ["config.toml"]
 
-# Each watched lockfile's setup command, run in a slot when the lockfile
-# differs from the one the slot last ran it for. The slot builds its own
+# Each watched lockfile's setup command, run on acquire when the lockfile
+# differs from the one it last ran for. The pool worktree builds its own
 # .venv from uv.lock; it never shares the main checkout's.
 [[lockfiles]]
 path = "devbox.lock"
