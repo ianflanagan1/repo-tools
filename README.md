@@ -366,7 +366,7 @@ cd ~/projects/cli/repo-tools
 devbox run -- task setup
 ```
 
-That runs `uv sync`, which builds `.venv` with these tools and cli-kit and git-default-branch, from their checkouts beside this one (`../cli-kit`, `../git-default-branch`), installed, then links each command into `~/.local/bin`, or `$XDG_BIN_HOME`. It says so if that directory isn't on your PATH, or if another command of the same name comes first. Run it again after moving the checkout.
+That runs `uv sync`, which builds `.venv` with these tools and cli-kit and git-default-branch, from their clones beside this one (`../cli-kit`, `../git-default-branch`), installed, then links each command into `~/.local/bin`, or `$XDG_BIN_HOME`. It says so if that directory isn't on your PATH, or if another command of the same name comes first. Run it again after moving the worktree.
 
 The commands in `.venv/bin` are console scripts pointing at the Python devbox pins, so they start without devbox, which is slower and prints its own error line whenever a command fails. cli-kit puts this directory's devbox packages, such as `gh`, first on the PATH for the programs a command runs. After pulling changes, here or in cli-kit, run `devbox run -- uv sync` to bring `.venv` up to date.
 
@@ -529,4 +529,4 @@ Before each commit the hook runs `task pre-commit`: it applies ruff's fixes and 
 
 `tests/repo_tools` and `tests/repo_list` are kept apart because repo-list's `conftest.py` has autouse fixtures, which point HOME at a temporary directory and fake Packagist and npm. Tests use `--import-mode=importlib`, so test files in the two directories can share names. Share test helpers through fixtures in `conftest.py`, not by importing it; the fakes those fixtures put in place live in the packages, in `repo_list.sample_projects` and `repo_tools.bitbucket.memory_workspace`, so that tests can import their types.
 
-To run parallel Claude Code sessions, each in its own worktree, start each with `task pool:start` from the repository root. That needs the pool-worktrees repository checked out at `~/projects/go/pool-worktrees`; the other tasks work without it. A pool worktree copies the main worktree's `config.toml`. `task setup` links the commands only in the main worktree, never in a pool worktree.
+To run parallel Claude Code sessions, each in its own worktree, start each with `task pool:start` from the repository root. That needs the pool-worktrees repository cloned at `~/projects/go/pool-worktrees`; the other tasks work without it. A pool worktree copies the main worktree's `config.toml`. `task setup` links the commands only in the main worktree, never in a pool worktree.
