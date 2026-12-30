@@ -62,6 +62,6 @@ dora-tools imports repo-tools from GitHub `main`, so both packages ship
 Parallel agent sessions each work in a pool worktree (see
 `~/projects/go/pool-worktrees/README.md`), so a path to anything outside the
 repository must not be relative. Each pool worktree builds its own `.venv` from
-`uv.lock`, and copies the main checkout's `config.toml`.
+`uv.lock`, and copies the main worktree's `config.toml`.
 
 @~/projects/go/pool-worktrees/AGENT.md
