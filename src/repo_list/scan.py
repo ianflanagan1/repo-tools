@@ -347,7 +347,7 @@ def settings(source: Source, directory: Path) -> Settings | Invalid:
     if isinstance(read, repo_settings.Invalid):
         return Invalid(" ".join((read.message, *read.details)))
     match read.version:
-        case Version.V1:
+        case Version.V2:
             return Settings(
                 integration=integration_in(read.table, f"{SETTINGS}: integration"),
                 skip_fix=skip_fix_in(read.table, f"{SETTINGS}: skip-fix"),

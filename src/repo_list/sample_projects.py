@@ -6,13 +6,15 @@ plugin. Only test code builds one; the tests' conftest.py puts them in place.
 import json
 import os
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import final, override
 
 import msgspec
+from cli_kit.models import Provider
 
+from repo_list.config import Config
 from repo_list.plugin import Log, Problem, Stage
 from repo_list.scan import Directory, Plugin
 
@@ -21,7 +23,39 @@ def git(*args: str | Path) -> None:
     _ = subprocess.run(["git", *map(str, args)], check=True, capture_output=True)
 
 
-CONFIG = '[packagist]\nvendor = "me"\n\n[npm]\nscope = "@me"\n'
+CONFIG = Config(
+    root="~/projects",
+    packagist_vendor="me",
+    bitbucket_workspace=None,
+    description_provider=Provider.CLAUDE,
+    npm_scope="@me",
+    private_emails=(),
+    check_bitbucket_emails=True,
+)
+"""The settings a test starts from, to change with dataclasses.replace."""
+
+
+def config_text(private_emails: Sequence[str], *, check_bitbucket: bool) -> str:
+    """A config.toml that sets what CONFIG does, but for its [email] table."""
+    return f"""\
+root = "~/projects"
+
+[packagist]
+vendor = "me"
+
+[npm]
+scope = "@me"
+
+[bitbucket]
+workspace = ""
+
+[description]
+provider = "claude"
+
+[email]
+private = {json.dumps(list(private_emails))}
+check-bitbucket = {json.dumps(check_bitbucket)}
+"""
 
 
 @final
@@ -32,7 +66,8 @@ class Projects:
         self.root = home / "projects"
         self.remotes = tmp_path / "remotes"
         self.config = tmp_path / "config.toml"
-        _ = self.config.write_text(CONFIG)
+        self.emails: tuple[str, ...] = ()
+        _ = self.config.write_text(config_text((), check_bitbucket=True))
         self.next_integration: str | None = "direct"
         self.next_git_host: str | None = "github"
         self.next_visibility: str | None = "public"
@@ -94,13 +129,18 @@ class Projects:
         """A repository under the root with one commit, whose settings put origin on git_host."""
         repo = self.root / name
         git("init", "--quiet", repo)
-        lines = [f'integration = "{self.next_integration}"'] if self.next_integration else []
+        lines = (
+            [f'integration = "{self.next_integration}"', "skip-fix = false"]
+            if self.next_integration
+            else []
+        )
+        lines += ["skip-fix = false"] if git_host and not lines else []
         lines += [f'\n[remotes.origin]\ngit-host = "{git_host}"'] if git_host else []
         hosted = git_host not in (None, "none") and self.next_visibility
         lines += [f'visibility = "{self.next_visibility}"'] if hosted else []
         if lines:
             (repo / ".config").mkdir()
-            settings = "version = 1\n" + "\n".join(lines) + "\n"
+            settings = "version = 2\n" + "\n".join(lines) + "\n"
             _ = (repo / ".config" / "ianf-repo-tools.toml").write_text(settings)
         self.commit(repo, "init")
         return repo
@@ -200,14 +240,13 @@ class Projects:
 
     def private_emails(self, *emails: str) -> None:
         """Names emails as private in the project's config.toml."""
-        listed = ", ".join(f'"{email}"' for email in emails)
-        _ = self.config.write_text(CONFIG + f"\n[email]\nprivate = [{listed}]\n")
+        self.emails = emails
+        _ = self.config.write_text(config_text(emails, check_bitbucket=True))
 
     def check_bitbucket_emails(self, *, check: bool) -> None:
-        """Sets whether repositories on Bitbucket are checked for a private email, in the
-        [email] table private_emails wrote, which this must follow."""
-        with self.config.open("a") as config:
-            _ = config.write(f"check-bitbucket = {str(check).lower()}\n")
+        """Sets whether repositories on Bitbucket are checked for the emails private_emails
+        named."""
+        _ = self.config.write_text(config_text(self.emails, check_bitbucket=check))
 
     @staticmethod
     def commit_as(repo: Path, message: str, author: str, committer: str, date: str) -> None:

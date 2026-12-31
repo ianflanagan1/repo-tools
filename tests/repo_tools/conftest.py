@@ -1,11 +1,13 @@
 """Fixtures shared by the bitbucket command tests. And no test's git sees the variables a git
 hook sets."""
 
+from dataclasses import replace
+
 import pytest
 from cli_kit import outcome
 
 from repo_list import config
-from repo_list.config import Config
+from repo_list.sample_projects import CONFIG
 from repo_tools.bitbucket import api
 from repo_tools.bitbucket.memory_workspace import FakeBitbucket
 
@@ -37,6 +39,6 @@ def bitbucket(monkeypatch: pytest.MonkeyPatch) -> FakeBitbucket:
     """A fake Bitbucket in the configured workspace team, which no command can sign in past."""
     fake = FakeBitbucket()
     monkeypatch.setattr(api, "connect", lambda: fake)
-    monkeypatch.setattr(config, "load", lambda: Config(bitbucket_workspace="team"))
+    monkeypatch.setattr(config, "load", lambda: replace(CONFIG, bitbucket_workspace="team"))
     outcome.reset()
     return fake

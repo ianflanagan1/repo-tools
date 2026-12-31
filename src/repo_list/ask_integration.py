@@ -12,7 +12,17 @@ from typing import assert_never
 import repo_settings
 from cli_kit import terminal
 from cli_kit.colour import YELLOW
-from repo_settings import Assignment, Invalid, NewFile, Target, Unchanged, Unlocatable, Written
+from repo_settings import (
+    Assignment,
+    Invalid,
+    Missing,
+    NewFile,
+    Source,
+    Target,
+    Unchanged,
+    Unlocatable,
+    Written,
+)
 
 from repo_list import report, scan
 from repo_list.config import SCHEMA, Version
@@ -68,13 +78,16 @@ def ask_unset(directories: Sequence[scan.Directory], root: Path, plugins: list[P
 
 def write_setting(path: Path, assignment: Assignment) -> str | None:
     """Makes assignment in the settings of the worktree path is in: None once it's made, or
-    what's wrong with the file, which is left for a person to fix."""
+    what's wrong with the file, which is left for a person to fix. A file it creates also says
+    that repo-fix doesn't skip the worktree, as every file must say whether it does."""
+    found = repo_settings.fetch(Source.LOCAL_THIS_WORKTREE, path, scan.SETTINGS)
+    new = [Assignment((), "skip-fix", value=False)] if isinstance(found, Missing) else []
     written = repo_settings.write(
         Target.THIS_WORKTREE,
         path,
         scan.SETTINGS,
-        NewFile(Version.V1, SCHEMA),
-        [assignment],
+        NewFile(Version.V2, SCHEMA),
+        [*new, assignment],
     )
     for result in written:
         match result:

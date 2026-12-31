@@ -238,10 +238,10 @@ Each directory reports only on its own HEAD, and the main worktree also on every
 How a branch's work reaches the trunk is the integration, which each repository sets in its committed `.config/ianf-repo-tools.toml`, so its team shares it, as [repo-settings](../repo-settings) describes. Each worktree goes by its own copy, as it is on disk, so a branch can change its integration; the trunk's integration is the copy committed on the trunk:
 
 ```toml
-#:schema https://raw.githubusercontent.com/ianflanagan1/repo-tools/main/schema/ianf-repo-tools.v1.json
-version = 1                 # the version of this file's format: see schema/
+#:schema https://raw.githubusercontent.com/ianflanagan1/repo-tools/main/schema/ianf-repo-tools.v2.json
+version = 2                 # the version of this file's format: see schema/
 integration = "direct"
-skip-fix = false            # true: repo-fix leaves this worktree alone; false when left out
+skip-fix = false            # true: repo-fix leaves this worktree alone
 
 [remotes.origin]
 git-host = "github"            # where repo-fix publishes it, while it has no remote: github, bitbucket, or none to keep it here
@@ -372,17 +372,17 @@ The commands in `.venv/bin` are console scripts pointing at the Python devbox pi
 
 ### Config
 
-Setup also copies `config.example.toml` to `config.toml`, if you have none, for your own settings. Git ignores `config.toml`, as a PHP project's `.env`, so the repository holds no one's personal settings. A setting left out takes its default:
+Setup also copies `config.example.toml` to `config.toml`, if you have none, for your own settings. Git ignores `config.toml`, as a PHP project's `.env`, so the repository holds no one's personal settings. Every setting is required, and the commands that read them stop when one is missing:
 
-| Setting | Default | What for |
+| Setting | To set none | What for |
 |---|---|---|
-| `root` | `~/projects` | where repo-list and repo-fix look when given no directory |
-| `packagist.vendor` | none | whose packages `--packagist` checks; `--packagist` or `--dependencies` without it is a usage error |
-| `npm.scope` | none | whose packages `--npm` checks, such as `@me`; `--npm` or `--dependencies` without it is a usage error |
-| `bitbucket.workspace` | none | the workspace `bitbucket publish` creates repos in, and a bare repo name is in |
-| `email.private` | none | emails of yours, such as a personal address, that no pushed commit should show; repo-list reports, and repo-fix rewrites, commits on no remote that show one, and reports a repository where git commits as one |
-| `email.check-bitbucket` | `true` | whether a repository whose `.config/ianf-repo-tools.toml` puts origin on Bitbucket is checked for `email.private`; Bitbucket has no address that hides yours, as GitHub's noreply one does, so `false` suits committing there as one of them on purpose |
-| `description.provider` | `claude` | who writes a new GitHub or Bitbucket repo's description when its manifest has none: `claude`, through Claude Code signed in as you; `openai`, `gemini` or `mistral`, through their APIs with a key from your credential store, which the first use says how to store; or `none` |
+| `root` | | where repo-list and repo-fix look when given no directory |
+| `packagist.vendor` | `""` | whose packages `--packagist` checks; `--packagist` or `--dependencies` without it is a usage error |
+| `npm.scope` | `""` | whose packages `--npm` checks, such as `@me`; `--npm` or `--dependencies` without it is a usage error |
+| `bitbucket.workspace` | `""` | the workspace `bitbucket publish` creates repos in, and a bare repo name is in |
+| `email.private` | `[]` | emails of yours, such as a personal address, that no pushed commit should show; repo-list reports, and repo-fix rewrites, commits on no remote that show one, and reports a repository where git commits as one |
+| `email.check-bitbucket` | | whether a repository whose `.config/ianf-repo-tools.toml` puts origin on Bitbucket is checked for `email.private`; Bitbucket has no address that hides yours, as GitHub's noreply one does, so `false` suits committing there as one of them on purpose |
+| `description.provider` | `"none"` | who writes a new GitHub or Bitbucket repo's description when its manifest has none: `claude`, through Claude Code signed in as you; `openai`, `gemini` or `mistral`, through their APIs with a key from your credential store, which the first use says how to store; or `none` |
 
 ### GitHub
 

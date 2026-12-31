@@ -958,7 +958,7 @@ def test_a_repository_whose_settings_file_sets_skip_fix_is_left_alone(
 ):
     a = projects.pushed_repo("a")
     _ = (a / ".config" / "ianf-repo-tools.toml").write_text(
-        'version = 1\nintegration = "direct"\nskip-fix = true\n'
+        'version = 2\nintegration = "direct"\nskip-fix = true\n'
     )
     result = repo_fix()
     assert fakes.calls("claude") == []
@@ -971,7 +971,7 @@ def test_a_repository_whose_settings_file_sets_skip_fix_is_left_alone(
 def test_a_skip_fix_set_to_false_is_fixed(projects: Projects, repo_fix: Callable[..., Result]):
     a = projects.pushed_repo("a")
     _ = (a / ".config" / "ianf-repo-tools.toml").write_text(
-        'version = 1\nintegration = "direct"\nskip-fix = false\n'
+        '# Ours.\nversion = 2\nintegration = "direct"\nskip-fix = false\n'
     )
     _ = repo_fix()
     assert subjects(a) == ["init", "Fake commit"]
@@ -1077,7 +1077,8 @@ def test_with_none_chosen_the_repository_is_kept_local_and_never_asked_again(
     terminal.answer("none")
     result = repo_fix()
     assert (a / SETTINGS).read_text() == (
-        'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "none"\n'
+        'version = 2\nintegration = "direct"\nskip-fix = false\n'
+        + '\n[remotes.origin]\ngit-host = "none"\n'
     )
     assert fakes.calls("github") == fakes.calls("bitbucket") == []
     assert subjects(a) == ["init", "Fake commit"]
@@ -1094,8 +1095,9 @@ def test_the_git_host_chosen_is_set_for_origin_and_published_on(
     terminal.answer("bitbucket", "public")
     result = repo_fix()
     assert (a / SETTINGS).read_text() == (
-        'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "bitbucket"\n'
-        'visibility = "public"\n'
+        'version = 2\nintegration = "direct"\nskip-fix = false\n'
+        + '\n[remotes.origin]\ngit-host = "bitbucket"\n'
+        + 'visibility = "public"\n'
     )
     assert [call[1:] for call in fakes.calls("bitbucket")] == [["publish", str(a)]]
     assert result.summary == "✔ All 1 clean"
@@ -1129,8 +1131,9 @@ def test_a_repository_chosen_to_be_private_is_published_private(
     terminal.answer("github", "private")
     result = repo_fix()
     assert (a / SETTINGS).read_text() == (
-        'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "github"\n'
-        'visibility = "private"\n'
+        'version = 2\nintegration = "direct"\nskip-fix = false\n'
+        + '\n[remotes.origin]\ngit-host = "github"\n'
+        + 'visibility = "private"\n'
     )
     assert [call[1:] for call in fakes.calls("github")] == [["publish", str(a), "--private"]]
     assert result.summary == "✔ All 1 clean"
@@ -1248,8 +1251,9 @@ def test_a_published_repository_is_asked_who_can_see_it_offering_its_git_hosts_a
         "skip          leave it unset, and ask again next time",
     ]
     assert (a / SETTINGS).read_text() == (
-        'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "github"\n'
-        'visibility = "private"\n'
+        'version = 2\nintegration = "direct"\nskip-fix = false\n'
+        + '\n[remotes.origin]\ngit-host = "github"\n'
+        + 'visibility = "private"\n'
     )
     assert subjects(a) == ["init", "Fake commit"]
     assert result.summary == "✔ All 1 clean"
@@ -1280,7 +1284,8 @@ def test_a_published_repository_naming_its_git_host_is_asked_only_who_can_see_it
 ):
     a = projects.pushed_repo("a")
     _ = (a / SETTINGS).write_text(
-        'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "github"\n'
+        'version = 2\nintegration = "direct"\nskip-fix = false\n'
+        + '\n[remotes.origin]\ngit-host = "github"\n'
     )
     _ = git(a, "commit", "--quiet", "--all", "--message", "Settings")
     _ = git(a, "push", "--quiet")

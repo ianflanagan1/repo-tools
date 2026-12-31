@@ -12,7 +12,7 @@ pytestmark = pytest.mark.integration
 
 SETTINGS = Path(".config") / "ianf-repo-tools.toml"
 SCHEMA = (
-    "https://raw.githubusercontent.com/ianflanagan1/repo-tools/main/schema/ianf-repo-tools.v1.json"
+    "https://raw.githubusercontent.com/ianflanagan1/repo-tools/main/schema/ianf-repo-tools.v2.json"
 )
 NO_INTEGRATION = "✘ 🔧 Set `integration` in .config/ianf-repo-tools.toml"
 
@@ -63,7 +63,7 @@ def test_a_repository_whose_integration_is_wrong_is_not_asked_as_its_file_needs_
     projects: Projects, run: Callable[..., Report], terminal: Terminal
 ):
     a = projects.pushed_repo("a")
-    _ = (a / SETTINGS).write_text('version = 1\nintegration = "yolo"\n')
+    _ = (a / SETTINGS).write_text('version = 2\nintegration = "yolo"\nskip-fix = false\n')
     _ = run()
     assert terminal.prompts == []
 
@@ -76,7 +76,7 @@ def test_the_integration_chosen_is_written_in_a_new_settings_file_naming_its_sch
     terminal.answer("pr-merge")
     _ = run()
     assert (a / SETTINGS).read_text() == (
-        f'#:schema {SCHEMA}\nversion = 1\nintegration = "pr-merge"\n'
+        f'#:schema {SCHEMA}\nversion = 2\nskip-fix = false\nintegration = "pr-merge"\n'
     )
 
 
@@ -86,10 +86,12 @@ def test_the_integration_chosen_is_added_to_a_settings_file_keeping_what_is_ther
     projects.integration(None)
     a = projects.pushed_repo("a")
     (a / ".config").mkdir()
-    _ = (a / SETTINGS).write_text("# Ours.\nversion = 1\n")
+    _ = (a / SETTINGS).write_text("# Ours.\nversion = 2\nskip-fix = true\n")
     terminal.answer("direct")
     _ = run()
-    assert (a / SETTINGS).read_text() == '# Ours.\nversion = 1\nintegration = "direct"\n'
+    assert (a / SETTINGS).read_text() == (
+        '# Ours.\nversion = 2\nskip-fix = true\nintegration = "direct"\n'
+    )
 
 
 def test_the_repository_is_then_reported_in_the_integration_chosen(

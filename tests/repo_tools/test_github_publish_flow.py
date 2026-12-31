@@ -2,6 +2,7 @@
 GitHub remote by a local bare repository, through git's url.<base>.insteadOf."""
 
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import final
 
@@ -11,6 +12,7 @@ from cli_kit.outcome import Done, NothingToDo, Precondition
 
 from repo_list import config
 from repo_list.config import Config
+from repo_list.sample_projects import CONFIG
 from repo_tools.github import api
 from repo_tools.github.__main__ import main
 from repo_tools.github.commands import publish as publish_module
@@ -59,7 +61,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
     monkeypatch.setattr(api, "create", create)
 
     def fake_load() -> Config:
-        return Config()
+        return CONFIG
 
     monkeypatch.setattr(config, "load", fake_load)
     outcome.reset()
@@ -228,7 +230,7 @@ def test_the_configured_provider_none_publishes_with_no_description(
     github: GitHub, undescribed: Path, monkeypatch: pytest.MonkeyPatch
 ):
     def fake_load() -> Config:
-        return Config(description_provider=None)
+        return replace(CONFIG, description_provider=None)
 
     monkeypatch.setattr(config, "load", fake_load)
     assert main(["publish", str(undescribed)]) == 0

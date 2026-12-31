@@ -1,6 +1,7 @@
 """Generating a repository's description from its tracked files, with the model replaced."""
 
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import final
 
@@ -10,6 +11,7 @@ from cli_kit.models import Provider
 
 from repo_list import config
 from repo_list.config import Config
+from repo_list.sample_projects import CONFIG
 from repo_tools.description import configured_model, for_new_repo, generate
 
 
@@ -105,7 +107,7 @@ def test_a_new_repo_whose_model_gives_nothing_usable_has_none(
 
 def test_the_configured_providers_small_model_writes(monkeypatch: pytest.MonkeyPatch):
     def fake_load() -> Config:
-        return Config(description_provider=Provider.GEMINI)
+        return replace(CONFIG, description_provider=Provider.GEMINI)
 
     monkeypatch.setattr(config, "load", fake_load)
     assert configured_model() == models.small(Provider.GEMINI, outcome.starting)
@@ -119,7 +121,7 @@ def test_the_model_is_asked_with_the_purpose_to_announce(project: Path):
 
 def test_with_no_configured_provider_no_model_writes(monkeypatch: pytest.MonkeyPatch):
     def fake_load() -> Config:
-        return Config(description_provider=None)
+        return replace(CONFIG, description_provider=None)
 
     monkeypatch.setattr(config, "load", fake_load)
     assert configured_model() is None

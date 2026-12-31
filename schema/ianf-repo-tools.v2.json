@@ -1,24 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ianflanagan1/repo-tools/main/schema/ianf-repo-tools.v1.json",
-  "title": ".config/ianf-repo-tools.toml, version 1",
+  "$id": "https://raw.githubusercontent.com/ianflanagan1/repo-tools/main/schema/ianf-repo-tools.v2.json",
+  "title": ".config/ianf-repo-tools.toml, version 2",
   "description": "How work reaches the trunk, whether repo-fix leaves it alone, and where and for whom origin is published, for repo-list and repo-fix. Each worktree goes by its own copy, as it is on disk; the trunk's integration is the copy committed on the trunk. See repo-tools' README.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "integration"],
+  "required": ["version", "integration", "skip-fix"],
   "properties": {
     "version": {
       "description": "The version of this file's format.",
-      "const": 1
+      "const": 2
     },
     "integration": {
       "description": "How a branch's work reaches the trunk. direct: landed on the trunk by hand, and only the trunk pushed. pr-rebase: by pull request, branches rebased onto the trunk. pr-merge: by pull request, the trunk merged into branches.",
       "enum": ["direct", "pr-rebase", "pr-merge"]
     },
     "skip-fix": {
-      "description": "Whether repo-fix leaves the worktree alone, while repo-list still reports what needs attention. False when left out.",
-      "type": "boolean",
-      "default": false
+      "description": "Whether repo-fix leaves the worktree alone, while repo-list still reports what needs attention.",
+      "type": "boolean"
     },
     "remotes": {
       "description": "Each remote's git host, by the remote's name. Only origin for now. repo-fix publishes a repository with no remote on origin's git host, asking for one when it's left out, and repo-list reports an origin that isn't on it, or a remote on a repository kept local.",

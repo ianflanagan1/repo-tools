@@ -11,7 +11,7 @@ from repo_list.integration import Integration
 from repo_tools.loose import dig, table
 
 ROOT = Path(__file__).parent.parent.parent
-SCHEMA = ROOT / "schema" / "ianf-repo-tools.v1.json"
+SCHEMA = ROOT / "schema" / "ianf-repo-tools.v2.json"
 
 
 def schema() -> dict[str, object]:

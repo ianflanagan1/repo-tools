@@ -16,7 +16,9 @@ ELSEWHERE = "though .config/ianf-repo-tools.toml puts it on GitHub"
 
 def put_origin_on(projects: Projects, repo: Path, table: str) -> None:
     """Commits and pushes settings whose remotes are table, as TOML after [remotes]."""
-    _ = (repo / SETTINGS).write_text(f'version = 1\nintegration = "direct"\n\n{table}')
+    _ = (repo / SETTINGS).write_text(
+        f'version = 2\nintegration = "direct"\nskip-fix = false\n\n{table}'
+    )
     projects.git("-C", repo, "commit", "--quiet", "--all", "--message", "Settings")
     projects.git("-C", repo, "push", "--quiet")
 

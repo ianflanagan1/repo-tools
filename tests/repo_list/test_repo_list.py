@@ -69,7 +69,7 @@ def test_a_repositorys_settings_file_sets_its_own_integration(
 ):
     a = projects.pushed_repo("a")
     _ = (a / ".config" / "ianf-repo-tools.toml").write_text(
-        'version = 1\nintegration = "pr-rebase"\n'
+        'version = 2\nintegration = "pr-rebase"\nskip-fix = false\n'
     )
     projects.git("-C", a, "add", "--all")
     projects.git("-C", a, "commit", "--quiet", "--message", "settings")
@@ -91,7 +91,9 @@ def test_an_integration_the_settings_file_names_wrongly_is_reported(
     projects: Projects, run: Callable[..., Report]
 ):
     a = projects.pushed_repo("a")
-    _ = (a / ".config" / "ianf-repo-tools.toml").write_text('version = 1\nintegration = "yolo"\n')
+    _ = (a / ".config" / "ianf-repo-tools.toml").write_text(
+        'version = 2\nintegration = "yolo"\nskip-fix = false\n'
+    )
     assert run().listing == [
         "🔧 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: integration must be one of direct, "
         + "pr-rebase, pr-merge"
@@ -103,7 +105,7 @@ def test_a_repository_whose_settings_file_sets_skip_fix_is_marked(
 ):
     a = projects.pushed_repo("a")
     _ = (a / ".config" / "ianf-repo-tools.toml").write_text(
-        'version = 1\nintegration = "direct"\nskip-fix = true\n'
+        'version = 2\nintegration = "direct"\nskip-fix = true\n'
     )
     assert run("--all").listing == ["🏠 ❔    a  main  💤 repo-fix skips  ✘ 📝 1 uncommitted file"]
 
@@ -113,8 +115,18 @@ def test_a_skip_fix_that_is_not_true_or_false_is_reported(
 ):
     a = projects.pushed_repo("a")
     _ = (a / ".config" / "ianf-repo-tools.toml").write_text(
-        'version = 1\nintegration = "direct"\nskip-fix = "yes"\n'
+        'version = 2\nintegration = "direct"\nskip-fix = "yes"\n'
     )
+    assert run().listing == [
+        "🏠 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: skip-fix must be true or false"
+    ]
+
+
+def test_a_settings_file_that_does_not_say_whether_to_skip_it_is_reported(
+    projects: Projects, run: Callable[..., Report]
+):
+    a = projects.pushed_repo("a")
+    _ = (a / ".config" / "ianf-repo-tools.toml").write_text('version = 2\nintegration = "direct"\n')
     assert run().listing == [
         "🏠 ❔    a  main  ✘ 🔧 .config/ianf-repo-tools.toml: skip-fix must be true or false"
     ]
@@ -127,7 +139,7 @@ def test_a_settings_file_without_a_version_is_reported(
     _ = (a / ".config" / "ianf-repo-tools.toml").write_text('integration = "direct"\n')
     listing = run().listing
     assert listing[0].startswith(
-        "🔧 ❔    a  main  ✘ 🔧 No version in .config/ianf-repo-tools.toml. Add version = 1"
+        "🔧 ❔    a  main  ✘ 🔧 No version in .config/ianf-repo-tools.toml. Add version = 2"
     )
 
 
@@ -784,7 +796,8 @@ def test_the_root_in_the_config_is_the_default_instead(
     (projects.root / "group").mkdir()
     _ = projects.pushed_repo("group/a")
     _ = projects.pushed_repo("b")
-    _ = projects.config.write_text(f'root = "{projects.root / "group"}"\n')
+    text = projects.config.read_text().replace("~/projects", str(projects.root / "group"))
+    _ = projects.config.write_text(text)
     assert run("--all").listing == ["🏠 ❔    a  main  ✔"]
 
 

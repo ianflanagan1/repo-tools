@@ -107,7 +107,7 @@ def test_a_linked_worktree_whose_own_integration_differs_shows_it(
     a = projects.pushed_repo("a")
     wt = projects.worktree(a, "a-wt", "-b", "feature")
     _ = (wt / ".config" / "ianf-repo-tools.toml").write_text(
-        'version = 1\nintegration = "pr-merge"\n'
+        'version = 2\nintegration = "pr-merge"\nskip-fix = false\n'
     )
     projects.git("-C", wt, "commit", "--quiet", "--all", "--message", "pr-merge here")
     assert run("--all").listing == [
@@ -224,7 +224,8 @@ def settings_making_origin(projects: Projects, repo: Path, visibility: str) -> N
     """Commits and pushes settings that make origin visibility, and gives origin a GitHub URL,
     which git config sends to its bare repository."""
     _ = (repo / ".config" / "ianf-repo-tools.toml").write_text(
-        'version = 1\nintegration = "direct"\n\n[remotes.origin]\ngit-host = "github"\n'
+        'version = 2\nintegration = "direct"\nskip-fix = false\n'
+        + '\n[remotes.origin]\ngit-host = "github"\n'
         + f'visibility = "{visibility}"\n'
     )
     projects.git("-C", repo, "commit", "--quiet", "--all", "--message", "Settings")

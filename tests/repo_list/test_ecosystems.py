@@ -3,12 +3,13 @@ what it holds."""
 
 import argparse
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from repo_list import ecosystems
-from repo_list.config import Config
+from repo_list.sample_projects import CONFIG
 from repo_tools.dependencies import Ecosystem, Name
 
 
@@ -46,7 +47,7 @@ def test_no_flag_chooses_no_ecosystem():
 
 
 def test_composer_and_npm_need_the_vendor_and_scope_they_are_judged_by():
-    settings = Config()
+    settings = replace(CONFIG, packagist_vendor=None, npm_scope=None)
     assert ecosystems.missing_setting(Ecosystem.COMPOSER, settings) == (
         "packagist.vendor",
         "your vendor name",
@@ -56,34 +57,34 @@ def test_composer_and_npm_need_the_vendor_and_scope_they_are_judged_by():
 
 @pytest.mark.parametrize("ecosystem", [Ecosystem.PYTHON, Ecosystem.GO, Ecosystem.NIX])
 def test_python_go_and_nix_need_no_setting(ecosystem: Ecosystem):
-    assert ecosystems.missing_setting(ecosystem, Config()) is None
+    assert ecosystems.missing_setting(ecosystem, CONFIG) is None
 
 
 # --- Whose package it is
 
 
 def test_a_composer_package_is_yours_when_it_is_your_vendor_s_whatever_the_case():
-    settings = Config(packagist_vendor="Me")
+    settings = replace(CONFIG, packagist_vendor="Me")
     assert ecosystems.is_yours(Name(Ecosystem.COMPOSER, "me/a"), settings)
     assert not ecosystems.is_yours(Name(Ecosystem.COMPOSER, "someone/a"), settings)
 
 
 def test_an_npm_package_is_yours_when_it_is_in_your_scope():
-    settings = Config(npm_scope="@me")
+    settings = replace(CONFIG, npm_scope="@me")
     assert ecosystems.is_yours(Name(Ecosystem.NPM, "@me/a"), settings)
     assert not ecosystems.is_yours(Name(Ecosystem.NPM, "@meet/a"), settings)
 
 
 def test_a_python_package_is_yours_as_one_of_your_repositories_pins_it():
-    assert ecosystems.is_yours(Name(Ecosystem.PYTHON, "kit"), Config())
+    assert ecosystems.is_yours(Name(Ecosystem.PYTHON, "kit"), CONFIG)
 
 
 def test_a_go_module_is_yours_as_one_of_your_repositories_requires_it():
-    assert ecosystems.is_yours(Name(Ecosystem.GO, "github.com/me/kit"), Config())
+    assert ecosystems.is_yours(Name(Ecosystem.GO, "github.com/me/kit"), CONFIG)
 
 
 def test_a_flake_is_yours_as_it_is_one_of_your_repositories():
-    assert ecosystems.is_yours(Name(Ecosystem.NIX, "github.com/me/kit"), Config())
+    assert ecosystems.is_yours(Name(Ecosystem.NIX, "github.com/me/kit"), CONFIG)
 
 
 # --- Releasing
