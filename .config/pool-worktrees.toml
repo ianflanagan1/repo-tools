@@ -1,6 +1,16 @@
 # The worktree pool's settings for this repository:
 # see ~/projects/go/pool-worktrees/README.md.
 
+# The gitignored paths a pool worktree keeps when it is taken again; every other
+# is deleted. setup brings .venv up to date, and Ruff checks its cache
+# against the code.
+keep = [".devbox", ".venv", ".ruff_cache"]
+
+# The gitignored folders cloned into a new pool worktree, from the worktree it
+# works for. There are none: a .venv works only where it was made, since
+# it holds the absolute path.
+clone = []
+
 # config.toml holds your settings, such as the Packagist vendor and npm scope,
 # and git ignores it. The tests read it through the installed commands, and
 # repo-list and repo-fix read it when run, so a pool worktree copies the main
